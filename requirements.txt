@@ -9,3 +9,5 @@ lxml>=4.9
 openpyxl>=3.1,<4
 # 題目附圖可能是 WebP；Word（python-docx）不支援，匯出前需轉成 PNG。
 Pillow>=10,<12
+# Web Push 系統通知（PWA）：發送需要 VAPID 簽章與內容加密。
+pywebpush>=2.0,<3

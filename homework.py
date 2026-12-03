@@ -1231,6 +1231,14 @@ class Homework:
                                [(aid, q['id'], i, json.dumps(q, ensure_ascii=False)) for i, q in enumerate(questions)])
                 db.executemany('INSERT INTO assignment_recipients(assignment_id,user_id) VALUES(?,?)', [(aid, r['user_id']) for r in recipients])
                 result = self.assignment_public(db, db.execute('SELECT * FROM assignments WHERE id=?', (aid,)).fetchone(), user, True)
+                # 系統通知：該班已開啟通知的學生會收到；沒訂閱的不受影響，也不影響發布成功。
+                try:
+                    self.app.push.notify([r['user_id'] for r in recipients], {
+                        'title': ('新測驗：' if kind == 'quiz' else '新作業：') + title,
+                        'body': '%s · 截止 %s' % (classroom['name'], due),
+                        'url': '/'})
+                except Exception:
+                    pass
             return {'assignment': result}
         match = re.fullmatch(r'/api/assignments/([1-9]\d{0,17})(?:/(submit|results|return|start))?', path)
         if not match:

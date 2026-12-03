@@ -6391,6 +6391,9 @@ class Application:
         self.dummy_hash = password_hash(secrets.token_urlsafe(24))
         self.homework = Homework(self, fail, fields, text, number, utc_now)
         self.mock = MockExams(self, self.homework, fail, fields, text, number, utc_now, TOPIC_TREE)
+        # Web Push（PWA 系統通知）；沒安裝 pywebpush 時內部自動停用。
+        from push import PushService
+        self.push = PushService(self)
         self.dataadmin = DataAdmin(self, fail, text, utc_now, password_hash=password_hash,
                                    seat_value=seat_value, student_name=student_name,
                                    question_valid=question_valid, decode_figure=decode_figure,
@@ -6429,6 +6432,13 @@ class Application:
             db.execute(f'PRAGMA journal_mode={db_journal()}')
             db.executescript('''
                 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+                -- Web Push 訂閱：一位學生可能在手機／電腦各訂閱一次，所以用 endpoint 唯一。
+                CREATE TABLE IF NOT EXISTS push_subscriptions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL REFERENCES users(id),
+                    endpoint TEXT NOT NULL UNIQUE,
+                    p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at TEXT NOT NULL);
+                CREATE INDEX IF NOT EXISTS push_subscriptions_user ON push_subscriptions(user_id);
                 CREATE TABLE IF NOT EXISTS users (
                     id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
                     role TEXT NOT NULL CHECK(role IN ('student','teacher')), password TEXT NOT NULL,
@@ -6879,6 +6889,8 @@ class Application:
         with self.init_lock:
             try:
                 self.initialize()
+                # 初始化成功後才啟動每日提醒（測試直接呼叫 initialize()，不會啟動背景執行緒）。
+                self.push.start_daily_reminder()
             except Exception as exc:
                 self.init_error = str(exc)
                 print(f'[startup] 初始化失敗：{exc!r}', flush=True)
@@ -9853,6 +9865,34 @@ class Application:
                                'response': saved['response']}}, headers
         return None
 
+    def _dispatch_push(self, method, path, body, user, headers):
+        """Web Push：公開金鑰、訂閱、取消訂閱。"""
+        if path == '/api/push/key' and method == 'GET':
+            return {'publicKey': self.push.public_key(), 'available': self.push.available}, headers
+        if path == '/api/push/subscribe' and method == 'POST':
+            if not user:
+                fail(401, '請先登入。')
+            fields(body, ('subscription',), ('subscription',))
+            sub = body['subscription']
+            if not isinstance(sub, dict):
+                fail(400, 'subscription 必須是物件。')
+            with self.db() as db:
+                db.execute('BEGIN IMMEDIATE')
+                try:
+                    self.push.subscribe(db, user['id'], sub)
+                except ValueError as exc:
+                    fail(400, str(exc))
+            return {'ok': True}, headers
+        if path == '/api/push/unsubscribe' and method == 'POST':
+            if not user:
+                fail(401, '請先登入。')
+            fields(body, ('endpoint',), ())
+            with self.db() as db:
+                db.execute('BEGIN IMMEDIATE')
+                self.push.unsubscribe(db, user['id'], body.get('endpoint', ''))
+            return {'ok': True}, headers
+        return None
+
     def _dispatch_paper_grades_batch(self, method, path, body, user, token_hash, ip, headers):
         """紙本批改的批次／掃描：批次批改、掃描拆題（草稿）。
 
@@ -10571,6 +10611,9 @@ class Application:
         if hit is not None:
             return hit
         hit = self._dispatch_appeals(method, path, body, user, headers, query)
+        if hit is not None:
+            return hit
+        hit = self._dispatch_push(method, path, body, user, headers)
         if hit is not None:
             return hit
         return None
@@ -12232,6 +12275,7 @@ class Handler(BaseHTTPRequestHandler):
                       '/app-coins.js': ('app-coins.js', 'text/javascript; charset=utf-8'),
                       '/app-layout.js': ('app-layout.js', 'text/javascript; charset=utf-8'),
                       '/app-plot.js': ('app-plot.js', 'text/javascript; charset=utf-8'),
+                      '/sw.js': ('sw.js', 'text/javascript; charset=utf-8'),
                       '/app-pdf.js': ('app-pdf.js', 'text/javascript; charset=utf-8'),
                       '/styles.css': ('styles.css', 'text/css; charset=utf-8'),
                       '/styles-enhanced.css': ('styles-enhanced.css', 'text/css; charset=utf-8')}
