@@ -3729,6 +3729,10 @@ async function openCreateAssignment(){
 }
 
 function createAssignmentModal(){if(!HW.classes.length)return createClassModal();let qs=S.questions.filter(q=>q.answer?.trim()&&!/待.*(?:核驗|核验|審核|审核|確認|确认)/.test(q.source+' '+q.tags.join(' ')));
+  // 挑題清單按「加入題庫時間」由新到舊：最近入庫的通常就是這次要佈置的題。
+  // 沒有時間的（例如剛 AI 生成、還沒回寫資料庫）視為最新，排在前面。
+  const byNewest=(a,b)=>!a.createdAt&&!b.createdAt?b.id-a.id:!a.createdAt?-1:!b.createdAt?1:b.createdAt.localeCompare(a.createdAt)||b.id-a.id;
+  qs.sort(byNewest);
   // 挑題：先選章節（主分類／子分類），或直接輸入關鍵字搜尋，再勾選要佈置的題目。
   const qById=new Map(qs.map(q=>[q.id,q]));
   const pickState={topic:'',subtopic:'',search:'',picked:new Set(),page:1};
@@ -3781,7 +3785,7 @@ function createAssignmentModal(){if(!HW.classes.length)return createClassModal()
             const newQ={id:qid,title:r.title,content:r.content,topic,subtopic,grade,level,qtype,
               points,answer:r.answer,steps:r.steps||[],analysis:r.analysis||'',options:r.options||[],
               rubric:r.rubric||[],tags:['AI 生成作業題'],source:'AI 生成'};
-            qs.push(newQ);qById.set(qid,newQ);
+            qs.unshift(newQ);qById.set(qid,newQ);
             pickTopics=[...new Set(qs.map(q=>q.topic))].sort();
             const pt=$('#assign-gen-topic'),pt2=$('#pick-topic');
             if(pt&&!pt.querySelector(`option[value="${CSS.escape(topic)}"]`)){
