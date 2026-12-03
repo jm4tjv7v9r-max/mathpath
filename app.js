@@ -3516,6 +3516,27 @@ function dayDetailModal(date,notes){
     closeModal();calCursor=new Date(y,m-1,1);calSelected=date;navigate('calendar');
   };
 }
+// 學生有未完成作業時，進入作業頁彈一次提醒；同一天同一份作業不重複彈。
+// 這是網頁內的提醒，不是系統推送（關掉網頁就收不到）。
+function maybePromptPendingAssignments(list){
+  if(S.user?.role!=='student')return;
+  const now=Date.now();
+  const pending=(list||[]).filter(v=>v.myStatus!=='submitted'&&new Date(v.dueAt).getTime()>now-24*3600*1000);
+  if(!pending.length)return;
+  const key='mathpath_pending_prompt_'+new Date().toLocaleDateString('en-CA');
+  let seen=[];
+  try{seen=JSON.parse(localStorage.getItem(key)||'[]');}catch(_){}
+  const fresh=pending.filter(v=>!seen.includes(v.id));
+  if(!fresh.length)return;
+  try{localStorage.setItem(key,JSON.stringify([...new Set([...seen,...fresh.map(v=>v.id)])]));}catch(_){}
+  modal(`<p class="eyebrow">REMINDER</p><h2>你有 ${fresh.length} 份作業還沒完成</h2>
+    <p class="modal-intro">按「去完成」開始作答；截止時間快到或已過期時，記得先跟老師確認。</p>
+    <div class="pending-list">${fresh.map(v=>`<div class="pending-row"><div><strong>${esc(v.title)}</strong><small>${esc(v.className)} · 截止 ${dateText(v.dueAt)}</small></div><span class="badge ${new Date(v.dueAt)<new Date()?'l2':'l1'}">${hwStatusText(v.myStatus,v.myAnsweredCount,v.questionCount)}</span></div>`).join('')}</div>
+    <div class="submit-row"><span class="small-text">同一天不重複提醒</span><div class="row-actions"><button class="secondary" id="pending-later">稍後</button><button class="primary" id="pending-go">去完成 ${icon('arrow')}</button></div></div>`,true);
+  const later=$('#pending-later');if(later)later.onclick=()=>closeModal();
+  const go=$('#pending-go');if(go)go.onclick=()=>{closeModal();navigate('homework');};
+}
+
 async function homeworkPage(){beginView();page='homework';assignmentContext=null;mockContext=null;currentQuestion=null;stopQuizClock();shell();const target=viewTarget();const teacher=S.user?.role==='teacher';$('#main').innerHTML=heading('ASSIGN · REVIEW · GROW',teacher?'作業與成績':'我的作業',teacher?'把每次作業，轉化為可跟進的學習回饋。':'領取作業，寫下思考，每次提交都有下一步建議。');if(!S.user){$('#main').innerHTML+=`<div class="lp-wrap">
   <section class="lp-left">
     <p class="lp-eyebrow">數學練習 · 批改 · 成績</p>
@@ -3567,7 +3588,7 @@ async function homeworkPage(){beginView();page='homework';assignmentContext=null
       calBtn.disabled=false;calBtn.textContent=old;picker.value='';
     };
   }
-  $('#create-class').onclick=createClassModal;const cgBtn=$('#class-grades');if(cgBtn)cgBtn.onclick=()=>classGradesModal();$('#class-manage-link').onclick=createClassModal;$('#create-assignment').onclick=createAssignmentModal;}else $('#refresh-homework').onclick=homeworkPage;}catch(e){if(viewMatches(target))$('#main').innerHTML+=`<div class="inline-error">${esc(e.message)}</div>`;}}
+  $('#create-class').onclick=createClassModal;const cgBtn=$('#class-grades');if(cgBtn)cgBtn.onclick=()=>classGradesModal();$('#class-manage-link').onclick=createClassModal;$('#create-assignment').onclick=createAssignmentModal;}else{maybePromptPendingAssignments(a);$('#refresh-homework').onclick=homeworkPage;}}catch(e){if(viewMatches(target))$('#main').innerHTML+=`<div class="inline-error">${esc(e.message)}</div>`;}}
 // 建立班級：只填名稱（不必先選學生）。之後從「管理學生」加入名單。
 function createClassModal(){
   modal(`<p class="eyebrow">CLASSROOM</p><h2>建立班級</h2>

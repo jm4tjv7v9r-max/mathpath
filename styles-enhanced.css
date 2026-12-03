@@ -892,3 +892,8 @@ html[data-theme="night"] .gen-qfig img{
 .appeal-row-main{flex:1;min-width:0}
 .appeal-row-main p{margin:6px 0}
 .appeal-actions{display:flex;gap:8px;flex-shrink:0}
+/* 未完成作業提醒（學生登入後彈一次） */
+.pending-list{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.pending-row{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid var(--border);border-radius:8px}
+.pending-row strong{display:block}
+.pending-row small{color:var(--muted)}
