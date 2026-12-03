@@ -1165,7 +1165,7 @@ html[data-theme=night] .nav-item .count.due{background:#3a2c1d;color:#e0b083}
   border-bottom:1px solid var(--border-tertiary,#e6e3da);padding:6px 8px;text-align:center;white-space:nowrap}
 .score-grid thead th{position:sticky;top:0;background:var(--surface,#f7f6f2);z-index:2;font-weight:500}
 .score-grid .sg-date{display:block;font-size:calc(11.5px*var(--fs));color:var(--ink-soft,#6b6a63)}
-.score-grid .sg-title{display:block;font-size:calc(12px*var(--fs));max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.score-grid .sg-title{display:block;font-size:calc(12px*var(--fs));max-width:150px;margin:0 auto;overflow:hidden;text-overflow:ellipsis}
 .score-grid .sg-seat{width:52px;color:var(--ink-soft,#6b6a63)}
 .score-grid .sg-seat.editable{cursor:text;min-width:52px;position:relative}
 /* 沒有學號時留一個淡淡的「＋」，讓老師知道這一格可以按 */
