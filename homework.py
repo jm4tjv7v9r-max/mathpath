@@ -490,6 +490,8 @@ class Homework:
         else:
             item['myStatus'] = self.submission(db, row['id'], user['id'])['status']
             latest = self.latest(db, row['id'], user['id'])
+            # 逐題保存 ≠ 正式提交：前端用這個數判斷「已答完但未提交」，把狀態說清楚。
+            item['myAnsweredCount'] = len(latest)
             sums = self.sums([r for r in latest if r['teacher_reviewed']])
             item['myScore'], item['myConfirmedScore'] = sums['score'], sums['confirmedScore']
             item['myScoredPoints'] = sums['totalScoredPoints']
