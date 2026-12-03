@@ -69,7 +69,7 @@ SESSION_SECONDS_LONG = 30 * 24 * 3600
 # 允許帶查詢參數的路徑（日曆區間、歸檔選項）。
 QUERY_PATHS = ('/api/calendar', '/api/papers',
                '/api/score-grid', '/api/score-grid/export',
-               '/api/paper-grades/scan-raw', '/api/appeals',
+               '/api/paper-grades/scan-raw', '/api/appeals', '/api/reviews',
                '/api/admin/archive/students', '/api/admin/archive/questions',
                '/api/admin/restore/questions', '/api/admin/restore/students')
 # 真正支援 DELETE 的路徑。HTTP 層放行 DELETE 之後，若不在此清單就回 405
@@ -9304,6 +9304,53 @@ class Application:
 
         從 dispatch 抽出的內聚路由組；沒有命中回 None，讓 dispatch 繼續往下試。
         """
+        # 作答批閱「載入更多」：/api/state 只送最近 200 筆（待批優先），
+        # 其餘由這裡按 id 由新到舊分頁補上。只給教師，學生不能藉此看別人的作答。
+        if method == 'GET' and path == '/api/reviews':
+            self.teacher(user)
+            params = dict(parse_qsl(query or ''))
+            limit = query_int(params, 'limit', '筆數', 1, 200, 100)
+            before = query_int(params, 'before', '起始編號', 1, 2**63 - 1, None)
+            with self.db() as db:
+                # 與 /api/state 的教師作答範圍一致：自主練習（無作業、無模擬）＋自己出的作業。
+                sql = ('SELECT a.* FROM attempts a WHERE '
+                       '((a.assignment_id IS NULL AND a.mock_id IS NULL) OR EXISTS '
+                       '(SELECT 1 FROM assignments h WHERE h.id=a.assignment_id AND h.teacher_id=?))')
+                args = [user['id']]
+                if before:
+                    sql += ' AND a.id<?'
+                    args.append(before)
+                sql += ' ORDER BY a.id DESC LIMIT ?'
+                args.append(limit + 1)
+                rows = db.execute(sql, tuple(args)).fetchall()
+                has_more = len(rows) > limit
+                rows = rows[:limit]
+                question_rows = db.execute(
+                    'SELECT id, payload, (figure IS NOT NULL) AS has_figure, '
+                    'figure_key, created_at FROM questions').fetchall()
+                qcache = {('bank', r['id']): self.question_row(r) for r in question_rows}
+                attempts = [self.attempt_public(db, r, user, qcache, lite=True) for r in rows]
+                # 批閱列表要看出「這筆是哪份作業」：一次查完標題再貼回（避免逐筆查）。
+                assignment_ids = {r['assignment_id'] for r in rows if r['assignment_id']}
+                if assignment_ids:
+                    marks = ','.join('?' * len(assignment_ids))
+                    titles = {a['id']: a for a in db.execute(
+                        'SELECT id,title,kind FROM assignments WHERE id IN (' + marks + ')',
+                        tuple(assignment_ids))}
+                    for attempt, row in zip(attempts, rows):
+                        info = titles.get(row['assignment_id'])
+                        if info:
+                            attempt['assignmentTitle'] = info['title']
+                            attempt['assignmentKind'] = info['kind']
+                students = {}
+                for attempt, row in zip(attempts, rows):
+                    sid = row['user_id']
+                    if sid not in students:
+                        students[sid] = dict(db.execute('SELECT id,name,username,seat FROM users WHERE id=?',
+                                                        (sid,)).fetchone())
+                    attempt['student'] = students[sid]
+            return {'items': attempts, 'hasMore': has_more}, headers
+
         # 做題彙總：按題 GROUP BY，回每題做過幾次、最後得分、最近時間與 1 小時內次數。
         # 學生只能看自己；教師可指定 userId 看學生。前端「做題紀錄」的按題檢視用它。
         if method == 'GET' and path == '/api/attempts/summary':

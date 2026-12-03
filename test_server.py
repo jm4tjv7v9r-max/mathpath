@@ -2640,6 +2640,31 @@ class APITests(unittest.TestCase):
         self.request('POST', f"/api/appeals/{items[0]['id']}/resolve", {'action': 'uphold'},
                      cookie=self.teacher, expect=409)
 
+    def test_reviews_pagination_accepts_query(self):
+        """作答批閱「載入更多」：/api/reviews 可帶查詢參數，教師拿到 items/hasMore。
+
+        回歸：這個端點曾被 QUERY_PATHS 白名單漏掉，按「載入更多」直接 400
+        「不支援查詢參數」，清單再也補不出更多作答。
+        """
+        # 未登入應是 401，而不是查詢參數被 400 擋掉。
+        self.request('GET', '/api/reviews?status=all&limit=5', expect=401)
+        r = self.request('GET', '/api/reviews?status=all&limit=5',
+                         cookie=self.teacher, expect=200)[1]
+        self.assertIn('items', r)
+        self.assertIn('hasMore', r)
+        self.assertLessEqual(len(r['items']), 5)
+        # 學生不能藉此看別人的作答。
+        self.request('GET', '/api/reviews?status=all&limit=5',
+                     cookie=self.student, expect=403)
+        # before 游標：只回比它更舊的作答。
+        if r['items']:
+            oldest = min(i['id'] for i in r['items'])
+            r2 = self.request('GET', f'/api/reviews?status=all&limit=5&before={oldest}',
+                              cookie=self.teacher, expect=200)[1]
+            self.assertTrue(all(i['id'] < oldest for i in r2['items']))
+            # 列表帶作業名稱與學生，批閱頁才看得出是哪份作業、哪位學生。
+            self.assertTrue(all('assignmentId' in i for i in r['items']))
+
 
 class AIFailureTests(unittest.TestCase):
     """AI 連線／回應異常時的診斷訊息與救援行為。"""
