@@ -368,7 +368,10 @@ function askDialog(opts) {
       : '';
     // opts.root：要疊在哪一層。在一個大視窗（例如一鍵生成試卷）裡問「確定嗎？」時，
     // 傳 '#modal-root-2' 才不會把底下的視窗換掉——否則一按確定，整個表單就消失了。
-    const rootSel = o.root || '#modal-root';
+    // 已經有視窗開著時，確認框要疊在上一層；直接用 #modal-root 會把底下的
+    // 表單／批註畫面整個換掉，使用者一按確定就發現原本的視窗消失了。
+    const rootSel = o.root || (document.querySelector('.modal') && typeof modalRootAbove === 'function'
+      ? modalRootAbove() : '#modal-root');
     modal(`<p class="eyebrow">請確認</p><h2>${esc(o.title || '請確認')}</h2>${message}${field}
       <div class="ask-actions">
         <button class="text-button" id="${id}-no">${esc(o.cancelText || '取消')}</button>
