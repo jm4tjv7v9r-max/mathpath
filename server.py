@@ -69,7 +69,7 @@ SESSION_SECONDS_LONG = 30 * 24 * 3600
 # 允許帶查詢參數的路徑（日曆區間、歸檔選項）。
 QUERY_PATHS = ('/api/calendar', '/api/papers',
                '/api/score-grid', '/api/score-grid/export',
-               '/api/paper-grades/scan-raw',
+               '/api/paper-grades/scan-raw', '/api/appeals',
                '/api/admin/archive/students', '/api/admin/archive/questions',
                '/api/admin/restore/questions', '/api/admin/restore/students')
 # 真正支援 DELETE 的路徑。HTTP 層放行 DELETE 之後，若不在此清單就回 405
@@ -9758,6 +9758,101 @@ class Application:
                                  'createdAt': r['created_at']} for r in rows]}, headers
         return None
 
+    def _dispatch_appeals(self, method, path, body, user, headers, query=''):
+        """批改上訴：學生對作業某題的批改有疑問時提出（每題一次），教師回覆維持或改分。"""
+        # 學生提交上訴
+        m = re.fullmatch(r'/api/attempts/([1-9]\d{0,17})/appeal', path)
+        if method == 'POST' and m:
+            if not user or user['role'] != 'student':
+                fail(403, '只有學生可以提出上訴。')
+            fields(body, ('reason',), ('reason',))
+            reason = text(body['reason'], '上訴理由', 1000, empty=False)
+            attempt_id = int(m[1])
+            with self.db() as db:
+                row = db.execute('SELECT * FROM attempts WHERE id=?', (attempt_id,)).fetchone()
+                if row is None or row['user_id'] != user['id']:
+                    fail(404, '找不到這筆作答。')
+                if row['assignment_id'] is None:
+                    fail(400, '只有作業的題目可以上訴；自主練習請直接重做。')
+                if row['status'] != 'graded' or not row['teacher_reviewed']:
+                    fail(400, '這題教師尚未完成批閱，暫時不能上訴。')
+                if db.execute('SELECT 1 FROM appeals WHERE user_id=? AND assignment_id=? AND question_id=?',
+                              (user['id'], row['assignment_id'], row['question_id'])).fetchone():
+                    fail(409, '這題已經上訴過了，每題只能上訴一次。')
+                db.execute('BEGIN IMMEDIATE')
+                cur = db.execute(
+                    "INSERT INTO appeals(user_id,assignment_id,question_id,attempt_id,reason,status,"
+                    "score_before,created_at) VALUES(?,?,?,?,?,'pending',?,?)",
+                    (user['id'], row['assignment_id'], row['question_id'], attempt_id,
+                     reason, row['score'], utc_now()))
+                appeal_id = cur.lastrowid
+            return {'id': appeal_id, 'status': 'pending'}, headers
+        # 查詢上訴（學生看自己；教師看全部，可帶 assignmentId 過濾）
+        if method == 'GET' and path == '/api/appeals':
+            if not user:
+                fail(401, '請先登入。')
+            params = dict(parse_qsl(query or ''))
+            assignment_id = query_int(params, 'assignmentId', '作業編號', 1, 2 ** 63 - 1, default=0)
+            with self.db() as db:
+                sql = ('SELECT a.*, u.name AS student_name FROM appeals a '
+                       'JOIN users u ON u.id=a.user_id WHERE ')
+                args = []
+                if user['role'] == 'student':
+                    sql += 'a.user_id=?'
+                    args.append(user['id'])
+                else:
+                    self.teacher(user)
+                    sql += '1=1'
+                if assignment_id:
+                    sql += ' AND a.assignment_id=?'
+                    args.append(assignment_id)
+                sql += ' ORDER BY a.id DESC LIMIT 200'
+                rows = db.execute(sql, args).fetchall()
+            items = [{'id': r['id'], 'questionId': r['question_id'], 'attemptId': r['attempt_id'],
+                      'reason': r['reason'], 'status': r['status'],
+                      'scoreBefore': r['score_before'], 'scoreAfter': r['score_after'],
+                      'response': r['response'], 'createdAt': r['created_at'],
+                      'resolvedAt': r['resolved_at'],
+                      'studentName': r['student_name'] if user['role'] == 'teacher' else None}
+                     for r in rows]
+            return {'items': items}, headers
+        # 教師處理：維持原分或改分
+        m = re.fullmatch(r'/api/appeals/([1-9]\d{0,17})/resolve', path)
+        if method == 'POST' and m:
+            self.teacher(user)
+            fields(body, ('action', 'score', 'response'), ('action',))
+            action = body['action']
+            if action not in ('uphold', 'change'):
+                fail(400, 'action 必須是 uphold（維持原分）或 change（改分）。')
+            response = text(body.get('response', ''), '回覆', 1000, empty=True)
+            with self.db() as db:
+                appeal = db.execute('SELECT * FROM appeals WHERE id=?', (int(m[1]),)).fetchone()
+                if appeal is None:
+                    fail(404, '找不到這筆上訴。')
+                if appeal['status'] != 'pending':
+                    fail(409, '這筆上訴已經處理過了。')
+                attempt = db.execute('SELECT * FROM attempts WHERE id=?', (appeal['attempt_id'],)).fetchone()
+                if attempt is None:
+                    fail(404, '找不到對應的作答。')
+                db.execute('BEGIN IMMEDIATE')
+                if action == 'change':
+                    score = number(body['score'], '分數', 0, attempt['max_score'], True)
+                    db.execute('UPDATE attempts SET score=?, teacher_confirmed_score=?, teacher_reviewed=1, '
+                               'reviewed_by=?, reviewed_at=? WHERE id=?',
+                               (score, score, user['id'], utc_now(), attempt['id']))
+                    db.execute("UPDATE appeals SET status='changed', score_after=?, response=?, "
+                               "resolved_at=?, resolved_by=? WHERE id=?",
+                               (score, response, utc_now(), user['id'], appeal['id']))
+                else:
+                    db.execute("UPDATE appeals SET status='upheld', response=?, resolved_at=?, "
+                               "resolved_by=? WHERE id=?",
+                               (response, utc_now(), user['id'], appeal['id']))
+                saved = db.execute('SELECT * FROM appeals WHERE id=?', (appeal['id'],)).fetchone()
+            return {'appeal': {'id': saved['id'], 'status': saved['status'],
+                               'scoreBefore': saved['score_before'], 'scoreAfter': saved['score_after'],
+                               'response': saved['response']}}, headers
+        return None
+
     def _dispatch_paper_grades_batch(self, method, path, body, user, token_hash, ip, headers):
         """紙本批改的批次／掃描：批次批改、掃描拆題（草稿）。
 
@@ -10473,6 +10568,9 @@ class Application:
             self.ai.consent(body.get('consentExternal'))
             return ai_rubric_draft(self, self.question_row(row)), headers
         hit = self._dispatch_attempts(method, path, body, user, headers, query)
+        if hit is not None:
+            return hit
+        hit = self._dispatch_appeals(method, path, body, user, headers, query)
         if hit is not None:
             return hit
         return None

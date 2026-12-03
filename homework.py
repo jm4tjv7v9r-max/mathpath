@@ -49,6 +49,23 @@ class Homework:
                 note TEXT NOT NULL, question_ids TEXT NOT NULL, min_attempt_id INTEGER NOT NULL,
                 round INTEGER NOT NULL, requested_at TEXT NOT NULL, resolved_at TEXT);
             CREATE INDEX IF NOT EXISTS corrections_open ON corrections(assignment_id,user_id,resolved_at);
+            -- 批改上訴：學生對某題的批改有疑問時提出，教師回覆「維持」或「改分」。
+            -- UNIQUE(user_id,assignment_id,question_id) 保證同一題一生只能上訴一次，
+            -- 重做題目不會再拿到新的上訴額度。
+            CREATE TABLE IF NOT EXISTS appeals (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id),
+                assignment_id INTEGER NOT NULL REFERENCES assignments(id),
+                question_id INTEGER NOT NULL REFERENCES questions(id),
+                attempt_id INTEGER NOT NULL REFERENCES attempts(id),
+                reason TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','upheld','changed')),
+                score_before REAL, score_after REAL,
+                response TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL, resolved_at TEXT,
+                resolved_by INTEGER REFERENCES users(id),
+                UNIQUE(user_id, assignment_id, question_id));
+            CREATE INDEX IF NOT EXISTS appeals_assignment ON appeals(assignment_id, status);
             CREATE TABLE IF NOT EXISTS calendar_notes (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id INTEGER NOT NULL REFERENCES users(id),

@@ -882,3 +882,13 @@ html[data-theme="night"] .gen-qfig img{
 .summary-detail{margin-top:10px;padding-top:10px;border-top:1px dashed var(--border)}
 .summary-detail-row{display:flex;gap:12px;justify-content:space-between;padding:6px 0;font-size:calc(13px*var(--fs));color:var(--muted)}
 .repeat-warning{margin-top:10px;padding:12px 14px;border:1px solid #e6c98f;background:#fdf6e7;border-radius:8px;color:#8a6420;font-size:calc(14px*var(--fs))}
+/* 批改上訴：學生提出（每題一次）、教師回覆維持或改分 */
+.appeal-box{margin-top:14px;padding:12px 14px;border:1px solid var(--border);border-radius:8px;background:var(--surface-soft)}
+.appeal-box.pending{border-color:#e6c98f;background:#fdf6e7}
+.appeal-box.changed{border-color:#b8ddc6;background:#eef8f1}
+.appeal-box .appeal-reason{margin:8px 0;font-size:calc(14px*var(--fs))}
+.appeal-list{display:flex;flex-direction:column;gap:10px}
+.appeal-row{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;padding:12px 14px;border:1px solid var(--border);border-radius:8px}
+.appeal-row-main{flex:1;min-width:0}
+.appeal-row-main p{margin:6px 0}
+.appeal-actions{display:flex;gap:8px;flex-shrink:0}

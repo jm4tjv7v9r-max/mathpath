@@ -2591,6 +2591,55 @@ class APITests(unittest.TestCase):
         self.request('POST', '/api/coins/adjust', {'userId': sid, 'amount': 0},
                      cookie=self.teacher, expect=400)
 
+    def test_appeal_once_and_teacher_change(self):
+        """每題只能上訴一次；教師改分後作答分數即時更新。"""
+        sid = self.student_id()
+        now = server.utc_now()
+        with self.app.db() as db:
+            tid = db.execute("SELECT id FROM users WHERE role='teacher' LIMIT 1").fetchone()[0]
+            cid = db.execute('INSERT INTO classes(teacher_id,name) VALUES(?,?)',
+                             (tid, '上訴班')).lastrowid
+            db.execute('INSERT INTO class_students(class_id,user_id) VALUES(?,?)', (cid, sid))
+            aid = db.execute(
+                'INSERT INTO assignments(teacher_id,class_id,class_name,title,description,due_at,'
+                "created_at,allow_late,kind) VALUES(?,?,?,?,?,?,?,1,'homework')",
+                (tid, cid, '上訴班', '上訴測試', '', '2026-12-31T23:59:00Z', now)).lastrowid
+            q = db.execute('SELECT id,payload FROM questions LIMIT 1').fetchone()
+            payload = json.loads(q['payload'])
+            payload['id'] = q['id']
+            db.execute('INSERT INTO assignment_questions(assignment_id,question_id,position,payload) '
+                       'VALUES(?,?,?,?)', (aid, q['id'], 1, json.dumps(payload, ensure_ascii=False)))
+            db.execute('INSERT INTO assignment_recipients(assignment_id,user_id,submitted_at,late) '
+                       'VALUES(?,?,?,0)', (aid, sid, now))
+            att_id = db.execute(
+                'INSERT INTO attempts(user_id,question_id,answer_text,score,max_score,status,'
+                'feedback,submitted_at,method,ai_steps,assignment_id,teacher_reviewed) '
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?,1)",
+                (sid, q['id'], 'x', 3, 5, 'graded', 'ok', now, 'teacher', '[]', aid)).lastrowid
+
+        r = self.request('POST', f'/api/attempts/{att_id}/appeal', {'reason': '我認為寫對了'},
+                         cookie=self.student, expect=200)[1]
+        self.assertEqual(r['status'], 'pending')
+        # 每題只有一次：重複提交要被擋。
+        self.request('POST', f'/api/attempts/{att_id}/appeal', {'reason': '再上訴'},
+                     cookie=self.student, expect=409)
+        items = self.request('GET', f'/api/appeals?assignmentId={aid}',
+                             cookie=self.teacher, expect=200)[1]['items']
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]['scoreBefore'], 3)
+        self.assertEqual(items[0]['studentName'], '演示學生')
+        self.request('POST', f"/api/appeals/{items[0]['id']}/resolve",
+                     {'action': 'change', 'score': 5, 'response': '已補分'},
+                     cookie=self.teacher, expect=200)
+        with self.app.db() as db:
+            row = db.execute('SELECT score, teacher_confirmed_score FROM attempts WHERE id=?',
+                             (att_id,)).fetchone()
+            self.assertEqual(row['score'], 5)
+            self.assertEqual(row['teacher_confirmed_score'], 5)
+        # 已處理的上訴不能再處理。
+        self.request('POST', f"/api/appeals/{items[0]['id']}/resolve", {'action': 'uphold'},
+                     cookie=self.teacher, expect=409)
+
 
 class AIFailureTests(unittest.TestCase):
     """AI 連線／回應異常時的診斷訊息與救援行為。"""
