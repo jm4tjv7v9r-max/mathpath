@@ -11262,6 +11262,18 @@ class Application:
                 # 免得載入一次頁面就變成上百次查詢（作答累積後整個網站都會變慢）。
                 attempts = [self.attempt_public(db, r, user, qcache,
                                                 lite=user['role'] == 'teacher') for r in rows]
+                # 作答批閱列表要看出「這筆是哪份作業」，一次查完標題再貼回去（避免逐筆查）。
+                assignment_ids = {r['assignment_id'] for r in rows if r['assignment_id']}
+                if assignment_ids:
+                    marks = ','.join('?' * len(assignment_ids))
+                    titles = {a['id']: a for a in db.execute(
+                        'SELECT id,title,kind FROM assignments WHERE id IN (' + marks + ')',
+                        tuple(assignment_ids))}
+                    for attempt, row in zip(attempts, rows):
+                        info = titles.get(row['assignment_id'])
+                        if info:
+                            attempt['assignmentTitle'] = info['title']
+                            attempt['assignmentKind'] = info['kind']
                 if user['role'] == 'teacher':
                     students = {}
                     for attempt, row in zip(attempts, rows):
