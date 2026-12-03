@@ -3274,7 +3274,7 @@ if(b.id==='open-math-editor'){openMathEditor();return;}
       })
       .catch(err=>{b.disabled=false;toast(err.message);});
     return;
-  }if(b.dataset.page)return navigate(b.dataset.page);if(b.dataset.assignment)return assignmentPage(Number(b.dataset.assignment));if(b.dataset.mock)return mockExamPage(Number(b.dataset.mock));
+  }if(b.dataset.page)return b.dataset.page==='assign'?openCreateAssignment():navigate(b.dataset.page);if(b.dataset.assignment)return assignmentPage(Number(b.dataset.assignment));if(b.dataset.mock)return mockExamPage(Number(b.dataset.mock));
 if(b.dataset.mockDel){
   const id=Number(b.dataset.mockDel);
   if(await askCancel('刪除這場未完成的模擬測驗？已作答的內容會一併清除。'))return;
@@ -3715,6 +3715,17 @@ function manageClassModal(id){
       closeModal();toast('班級名單已更新。');homeworkPage();
     }catch(err){$('#class-error').textContent=err.message;b.disabled=false;}
   };
+}
+
+// 側欄「佈置作業」獨立入口：先確保班級清單已載入，再開跟作業頁同一個佈置視窗。
+async function openCreateAssignment(){
+  if(!S.user){loginModal(openCreateAssignment);return;}
+  if(S.user.role!=='teacher')return toast('只有教師可以佈置作業。');
+  if(!HW||!Array.isArray(HW.classes)){
+    try{HW=await api('/api/homework');}
+    catch(e){return toast(e.message);}
+  }
+  createAssignmentModal();
 }
 
 function createAssignmentModal(){if(!HW.classes.length)return createClassModal();let qs=S.questions.filter(q=>q.answer?.trim()&&!/待.*(?:核驗|核验|審核|审核|確認|确认)/.test(q.source+' '+q.tags.join(' ')));
