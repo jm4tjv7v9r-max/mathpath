@@ -4,6 +4,16 @@ const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // 題目全站唯一編號：後端 question_public 會帶 code；沒有時（例如作答紀錄只給 id）用同一規則補上。
 const qCode = id => 'Q' + String(id ?? '').padStart(6, '0');
+// 作業成績以百分比為主：得分 ÷ 已評分值 × 100，待批題目不當零分。
+// 分母用「已評分值」而不是卷面總分，避免還沒批完就先把學生百分比拉低。
+function scorePercent(score, max) {
+  if (score === null || score === undefined || !max) return null;
+  return Math.round(Number(score) * 1000 / Number(max)) / 10;
+}
+function pctText(score, max) {
+  const p = scorePercent(score, max);
+  return p === null ? '—' : p + '%';
+}
 
 // ── 數學式子排版（KaTeX）──
 // 題目／答案等文字可用 $...$ 寫行內數學、$$...$$ 寫獨立區塊數學，例如 $x^2-5x+6=0$。
