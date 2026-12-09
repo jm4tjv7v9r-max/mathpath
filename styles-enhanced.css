@@ -1940,4 +1940,78 @@ body[data-page="home"] .sidebar .nav-item .count{display:none}
   .mp-bottom-grid .mp-dashboard-panel{min-height:0}
   .app-footer{height:auto;font-size:9px;padding:6px 12px}
 }
+/* Wide desktop readability pass: the 1080px reference layout stays compact,
+   while 1200px+ screens get a 12% global type scale and larger dashboard text. */
+@media (min-width:1200px){
+  :root{--fs:1.12}
+  .topbar{height:58px;min-height:58px}
+  .topbar-left:after{font-size:16px}
+  .topbar-link{font-size:calc(13px*var(--fs));padding:8px 13px}
+  .sidebar .nav-item{min-height:40px;padding:10px 10px;font-size:14px}
+  .sidebar .nav-item .icon{width:17px;height:17px}
+  .mp-side-promo-card{min-height:112px;padding:12px}
+  .mp-side-promo-card strong{font-size:13px}
+  .mp-side-promo-card small{font-size:10px}
+  main{padding-top:10px!important}
+  .mp-dashboard{gap:12px}
+  .mp-primary-area{height:272px;min-height:272px;padding:14px 15px;gap:9px}
+  .mp-topline{min-height:82px}
+  .mp-greeting-avatar{flex-basis:58px;width:58px;height:58px}
+  .mp-greeting h1{font-size:32px}
+  .mp-greeting p{font-size:14px}
+  .mp-stat-row{gap:10px}
+  .mp-stat-card{min-height:70px;padding:10px;gap:11px}
+  .mp-stat-icon{flex-basis:36px;width:36px;height:36px}
+  .mp-stat-icon .icon{width:18px;height:18px}
+  .mp-stat-copy>span{font-size:12px}
+  .mp-stat-copy>strong{font-size:26px}
+  .mp-stat-copy>strong small{font-size:11px}
+  .mp-stat-copy em{font-size:11px}
+  .mp-feature-grid{gap:9px}
+  .mp-feature-card{min-height:78px;padding:10px 30px 10px 11px;gap:11px}
+  .mp-feature-icon{flex-basis:42px;width:42px;height:42px}
+  .mp-feature-icon .icon{width:22px;height:22px}
+  .mp-feature-copy strong{font-size:17px}
+  .mp-feature-copy small{font-size:11.5px}
+  .mp-middle-grid{height:250px;gap:12px}
+  .mp-dashboard-panel{padding:16px 17px}
+  .mp-section-heading h2{font-size:18px}
+  .mp-kicker{font-size:9px}
+  .mp-middle-grid .text-button{font-size:12px}
+  .mp-teacher-summary .mp-big-number{font-size:42px}
+  .mp-teacher-summary .mp-big-number small{font-size:11px}
+  .mp-teacher-summary p{font-size:12px;line-height:1.5}
+  .mp-teacher-summary .secondary{min-height:34px;padding:7px 11px;font-size:11px}
+  .mp-progress-overview{min-height:176px}
+  .mp-ring{width:108px;height:108px}
+  .mp-ring strong{font-size:28px}
+  .mp-ring small{font-size:10px}
+  .mp-topic-row,.mp-topic-row strong{font-size:12px}
+  .mp-challenge-card{padding:12px}
+  .mp-challenge-card strong{font-size:13px}
+  .mp-challenge-card small{font-size:11px}
+  .mp-challenge-note{font-size:11px!important}
+  .mp-challenge-panel>.primary{font-size:12px;min-height:36px}
+  .mp-task-main strong{font-size:13px}
+  .mp-task-main small{font-size:11px}
+  .mp-task-enter{font-size:11px;min-height:30px;padding:6px 12px}
+  .mp-bottom-grid{height:136px;gap:12px}
+  .mp-bottom-grid .mp-dashboard-panel{padding:12px 14px}
+  .mp-bottom-grid .mp-section-heading h2{font-size:16px}
+  .mp-retry-line strong{font-size:36px}
+  .mp-retry-line span{font-size:11px}
+  .mp-retry-line .text-button{font-size:11px}
+  .mp-bottom-grid .mp-week-total{font-size:22px}
+  .mp-bottom-grid .mp-week-total small{font-size:10px}
+  .mp-podium{height:58px}
+  .mp-podium-avatar{width:23px;height:23px;font-size:9px}
+  .mp-podium-col strong{font-size:9px}
+  .mp-podium-score{font-size:8px}
+  .mp-board-own{font-size:14px}
+  .mp-board-own small{font-size:9px}
+  .mp-board-panel>.text-button{font-size:10px}
+  .mp-class-row{font-size:11px}
+  .mp-class-row small{font-size:10px}
+  .app-footer{height:28px;font-size:10px;padding:4px 16px}
+}
 /* End of reference-matched layouts. */
