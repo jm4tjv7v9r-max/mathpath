@@ -1955,7 +1955,7 @@ body[data-page="home"] .sidebar .nav-item .count{display:none}
   main{padding-top:10px!important}
   .mp-dashboard{gap:12px}
   .mp-primary-area{height:272px;min-height:272px;padding:14px 15px;gap:9px}
-  .mp-topline{min-height:82px}
+  .mp-topline{min-height:82px;grid-template-columns:minmax(300px,.62fr) minmax(420px,1.88fr)}
   .mp-greeting-avatar{flex-basis:58px;width:58px;height:58px}
   .mp-greeting h1{font-size:32px}
   .mp-greeting p{font-size:14px}
