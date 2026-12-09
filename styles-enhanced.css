@@ -2043,4 +2043,34 @@ button.primary.mp-guest-login{display:none}
   .mp-task-main small{font-size:12.5px;line-height:1.4}
   button.primary.mp-task-enter{min-height:32px;padding:6px 12px;font-size:13px}
 }
+/* Bottom-row readability: larger week chart labels and leaderboard details. */
+@media(min-width:1200px){
+  .mp-bottom-grid{height:210px;gap:12px}
+  .mp-bottom-grid>.mp-dashboard-panel{height:100%;padding:16px 18px;overflow:hidden}
+  .mp-bottom-grid .mp-section-heading{margin-bottom:8px}
+  .mp-bottom-grid .mp-section-heading h2{font-size:20px}
+  .mp-retry-line{margin-top:8px}
+  .mp-retry-line strong{font-size:46px}
+  .mp-retry-line span{font-size:14px}
+  .mp-retry-line .text-button{font-size:14px!important}
+  .mp-bottom-grid .mp-week-total{font-size:30px}
+  .mp-bottom-grid .mp-week-total small{font-size:13px}
+  .mp-bottom-grid .mp-week-chart{height:96px;padding:4px 6px 0}
+  .mp-bottom-grid .mp-week-bar-wrap{height:72px}
+  .mp-bottom-grid .mp-week-bar-wrap i{width:min(100%,26px)}
+  .mp-bottom-grid .mp-week-day span{font-size:11px}
+  .mp-activity-note{font-size:12px!important;margin-top:8px!important}
+  .mp-podium{height:94px;margin:4px 0 6px;gap:10px}
+  .mp-podium-avatar{width:30px;height:30px;font-size:12px}
+  .mp-podium-col.place-1 .mp-podium-avatar{width:34px;height:34px}
+  .mp-podium-col strong{font-size:12px}
+  .mp-podium-score{font-size:11px}
+  .mp-podium-col i{font-size:12px;padding:4px 0}
+  .mp-podium-col.place-1 i{height:32px}
+  .mp-podium-col.place-2 i{height:25px}
+  .mp-podium-col.place-3 i{height:19px}
+  .mp-board-own{font-size:18px;padding-right:90px}
+  .mp-board-own small{font-size:12px}
+  .mp-board-panel>.text-button{font-size:14px!important;bottom:16px;right:18px}
+}
 /* End of reference-matched layouts. */
