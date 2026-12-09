@@ -159,8 +159,13 @@ def query_allowed(path, query):
                 '/mathpath-student-bg-01.webp', '/mathpath-student-bg-02.webp',
                 '/mathpath-student-bg-03.webp', '/mathpath-student-bg-04.webp',
                 '/mathpath-student-bg-05.webp', '/mathpath-student-bg-06.webp',
+                '/mathpath-student-bg-07.webp', '/mathpath-student-bg-08.webp',
+                '/mathpath-student-bg-09.webp', '/mathpath-student-bg-10.webp',
+                '/mathpath-student-bg-11.webp', '/mathpath-student-bg-12.webp',
+                '/mathpath-student-bg-13.webp', '/mathpath-student-bg-14.webp',
                 '/mathpath-teacher-bg.webp', '/mathpath-teacher-bg-02.webp',
-                '/mathpath-teacher-bg-03.webp', '/mathpath-teacher-bg-04.webp'):
+                '/mathpath-teacher-bg-03.webp', '/mathpath-teacher-bg-04.webp',
+                '/mathpath-teacher-bg-05.webp', '/mathpath-teacher-bg-06.webp'):
         return True
     return not query or path in QUERY_PATHS or bool(
         re.fullmatch(r'/api/paper-grades/drafts/[1-9]\d{0,17}/pages', path)
@@ -12338,10 +12343,77 @@ class Handler(BaseHTTPRequestHandler):
                       '/mathpath-student-bg-04.webp': ('mathpath-student-bg-04.webp', 'image/webp'),
                       '/mathpath-student-bg-05.webp': ('mathpath-student-bg-05.webp', 'image/webp'),
                       '/mathpath-student-bg-06.webp': ('mathpath-student-bg-06.webp', 'image/webp'),
+                      '/mathpath-student-bg-07.webp': ('mathpath-student-bg-07.webp', 'image/webp'),
+                      '/mathpath-student-bg-08.webp': ('mathpath-student-bg-08.webp', 'image/webp'),
+                      '/mathpath-student-bg-09.webp': ('mathpath-student-bg-09.webp', 'image/webp'),
+                      '/mathpath-student-bg-10.webp': ('mathpath-student-bg-10.webp', 'image/webp'),
+                      '/mathpath-student-bg-11.webp': ('mathpath-student-bg-11.webp', 'image/webp'),
+                      '/mathpath-student-bg-12.webp': ('mathpath-student-bg-12.webp', 'image/webp'),
+                      '/mathpath-student-bg-13.webp': ('mathpath-student-bg-13.webp', 'image/webp'),
+                      '/mathpath-student-bg-14.webp': ('mathpath-student-bg-14.webp', 'image/webp'),
                       '/mathpath-teacher-bg.webp': ('mathpath-teacher-bg.webp', 'image/webp'),
                       '/mathpath-teacher-bg-02.webp': ('mathpath-teacher-bg-02.webp', 'image/webp'),
                       '/mathpath-teacher-bg-03.webp': ('mathpath-teacher-bg-03.webp', 'image/webp'),
-                      '/mathpath-teacher-bg-04.webp': ('mathpath-teacher-bg-04.webp', 'image/webp')}
+                      '/mathpath-teacher-bg-04.webp': ('mathpath-teacher-bg-04.webp', 'image/webp'),
+                      '/mathpath-teacher-bg-05.webp': ('mathpath-teacher-bg-05.webp', 'image/webp'),
+                      '/mathpath-teacher-bg-06.webp': ('mathpath-teacher-bg-06.webp', 'image/webp')}
+            # 參考圖裁切的學生介面圖示：只允許 poster-icons 目錄中的圖檔，
+            # 避免透過靜態路由讀取 assets/ 內其他原始素材。
+            poster_icon_names = {
+                'logo-mark.png', 'feature-classroom.png', 'feature-bank.png', 'feature-practice.png',
+                'feature-homework.png', 'feature-contest.png', 'feature-analytics.png',
+                'nav-home.png', 'nav-classroom.png', 'nav-bank.png', 'nav-practice.png',
+                'nav-homework.png', 'nav-contest.png', 'nav-mistakes.png', 'nav-growth.png', 'nav-settings.png',
+                'category-exponents.png', 'category-functions.png', 'category-sequences.png',
+                'category-inequality.png', 'category-number-theory.png', 'category-combinatorics.png',
+                'category-probability.png', 'category-calculus.png', 'category-other.png',
+                'stat-time.png', 'stat-correct.png', 'stat-coins.png',
+                'control-search.png', 'control-bell.png', 'control-account.png', 'control-arrow.png',
+                'tool-pencil.png', 'tool-eraser.png', 'tool-undo.png', 'tool-trash.png', 'ai-hint.png'
+            }
+            if self.command == 'GET' and path.startswith('/poster-icons/'):
+                name = path[len('/poster-icons/'):]
+                if name not in poster_icon_names:
+                    fail(404, '找不到此圖示。')
+                icon_root = (app.static_dir / 'assets' / 'poster-icons').resolve()
+                target = icon_root / name
+                resolved = target.resolve()
+                if (target.is_symlink() or not resolved.is_file() or resolved.parent != icon_root
+                        or icon_root.parent.parent != app.static_dir.resolve()):
+                    fail(404, '找不到此圖示。')
+                if resolved.stat().st_size > 256 * 1024:
+                    fail(413, '圖示檔案過大。')
+                data, etag = self.read_asset(resolved)
+                self.respond_asset(data, 'image/png', etag, version=asset_version_param)
+                return
+            # 海報裁切圖示只從固定目錄的 PNG 清單提供，不公開 assets/ 其他素材。
+            poster_icon_names = {
+                'logo-mark.png', 'feature-classroom.png', 'feature-bank.png', 'feature-practice.png',
+                'feature-homework.png', 'feature-contest.png', 'feature-analytics.png',
+                'nav-home.png', 'nav-classroom.png', 'nav-bank.png', 'nav-practice.png',
+                'nav-homework.png', 'nav-contest.png', 'nav-mistakes.png', 'nav-growth.png', 'nav-settings.png',
+                'category-exponents.png', 'category-functions.png', 'category-sequences.png',
+                'category-inequality.png', 'category-number-theory.png', 'category-combinatorics.png',
+                'category-probability.png', 'category-calculus.png', 'category-other.png',
+                'stat-time.png', 'stat-correct.png', 'stat-coins.png',
+                'control-search.png', 'control-bell.png', 'control-account.png', 'control-arrow.png',
+                'tool-pencil.png', 'tool-eraser.png', 'tool-undo.png', 'tool-trash.png', 'ai-hint.png'
+            }
+            if self.command == 'GET' and path.startswith('/poster-icons/'):
+                name = path[len('/poster-icons/'):]
+                if name not in poster_icon_names:
+                    fail(404, '找不到此圖示。')
+                icon_root = (app.static_dir / 'assets' / 'poster-icons').resolve()
+                target = icon_root / name
+                resolved = target.resolve()
+                if (target.is_symlink() or not resolved.is_file() or resolved.parent != icon_root
+                        or icon_root.parent.parent != app.static_dir.resolve()):
+                    fail(404, '找不到此圖示。')
+                if resolved.stat().st_size > 256 * 1024:
+                    fail(413, '圖示檔案過大。')
+                data, etag = self.read_asset(resolved)
+                self.respond_asset(data, 'image/png', etag, version=asset_version_param)
+                return
             # 前端第三方資源（KaTeX 數學排版）：只放行 vendor/ 底下的已知副檔名，
             # 並確保解析後仍在 vendor 目錄內，不公開原始碼或資料目錄。
             if self.command == 'GET' and path.startswith('/vendor/'):

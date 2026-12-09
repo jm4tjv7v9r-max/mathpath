@@ -59,7 +59,27 @@ const paths = {
  bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>',
  trophy:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v2a4 4 0 0 0 4 4M17 6h3v2a4 4 0 0 1-4 4"/>'
 };
-const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.bank}</svg>`;
+const POSTER_ICON_MAP={
+  home:'nav-home',classroom:'nav-classroom',bank:'nav-bank',practice:'nav-practice',import:'feature-homework',
+  mistakes:'nav-mistakes',growth:'nav-growth',settings:'nav-settings',search:'control-search',arrow:'control-arrow',
+  chevron:'control-arrow',back:'control-arrow',bookmark:'nav-bank',list:'nav-bank',spark:'category-other',warn:'feature-homework',
+  bulb:'ai-hint',clock:'stat-time',check:'stat-correct',target:'nav-contest',flame:'stat-coins',help:'nav-settings',
+  download:'feature-homework',homework:'nav-homework',paper:'nav-homework',layout:'nav-bank',papers:'nav-homework',
+  calendar:'nav-growth',upload:'feature-homework',image:'feature-bank',undo:'tool-undo',eraser:'tool-eraser',trash:'tool-trash',
+  lock:'nav-settings',logout:'nav-home',file:'feature-homework',ai:'ai-hint',mock:'nav-contest',text:'category-exponents',
+  calculator:'category-probability',edit:'feature-practice',coin:'stat-coins',trophy:'feature-contest',bell:'control-bell',
+  plus:'feature-homework',newq:'feature-homework',line:'category-functions',dashed:'category-functions',circle:'category-other',
+  rectangle:'category-inequality',square:'category-inequality',parallelogram:'category-functions',rhombus:'category-functions',
+  polygon:'category-probability',label:'category-functions',select:'nav-practice',board:'category-sequences'
+};
+function posterIconImage(file,className=''){
+  const safe=/^[a-z0-9-]+$/.test(String(file||''))?file:'nav-bank';
+  return `<img class="icon poster-source-icon ${className}" src="/poster-icons/${safe}.png" alt="" aria-hidden="true">`;
+}
+const icon = name => {
+  if(document.documentElement?.dataset?.role==='student'&&POSTER_ICON_MAP[name])return posterIconImage(POSTER_ICON_MAP[name],`poster-icon-${name}`);
+  return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.bank}</svg>`;
+};
 const topicTree = {
 "數與數系": [
 "正數與負數",

@@ -106,7 +106,7 @@ function shell(){// 「新手上路」放最後——那是第一次來看的，
       return head+kids;
     }).join('');
   }else{
-    let nav=[['home','首頁'],['classroom','課堂'],['bank','智能題庫'],['practice','自主練習'],['homework','測驗與作業'],['mock','競賽訓練'],['mistakes','錯題本'],['growth','學習分析'],['coins','我的金幣'],['contests','數學比賽','trophy'],['board','排行榜','target'],['calendar','日曆','calendar'],['guide','新手上路','help']];
+    let nav=[['home','首頁'],['classroom','課堂'],['bank','智能題庫'],['practice','自主練習'],['homework','測驗與作業'],['mock','競賽訓練'],['mistakes','錯題本'],['growth','學習分析']];
     if(S.user?.role!=='student')nav=nav.filter(([id])=>id!=='mock');
     navHtml=nav.map(([id,label,ic])=>navRow(id,label,page===id,false,ic)).join('');
   }
@@ -117,7 +117,7 @@ function shell(){// 「新手上路」放最後——那是第一次來看的，
   $('#nav').innerHTML=navHtml;$('#settings-nav').innerHTML=icon('settings')+'<span>設定與隱私</span>';$('#settings-nav').classList.toggle('active',page==='settings');$('#account').innerHTML=`<span class="avatar">${S.user?(S.user.role==='teacher'?'師':'學'):'M'}</span><span class="account-info">${S.user?esc(S.user.name):'訪客預覽'}<small>${S.user?(S.user.role==='teacher'?'教師工作空間':'中三數學學習者'):'登入後開始學習'}</small></span>${icon(S.user?'chevron':'logout')}`;
   const topAvatar=$('#avatar');if(topAvatar){const label=S.user?(S.user.username||S.user.name):'訪客';topAvatar.innerHTML=`<span class="mp-avatar-mark">${S.user?(S.user.role==='teacher'?'師':'學'):'M'}</span><span class="mp-avatar-name">${esc(label)}</span>${icon('chevron')}`;}
   const notice=$('#notification-btn');if(notice){const count=S.user?.role==='teacher'?Number(S.pendingReviews||0):0;notice.dataset.page=S.user?.role==='teacher'?'mistakes':'homework';notice.innerHTML=icon('bell')+(count?`<span class="mp-notice-count">${count}</span>`:'');}
-  const promo=$('#side-promo');if(promo)promo.innerHTML=S.user?.role==='teacher'?`<button type="button" class="mp-side-promo-card" data-page="mistakes"><span class="mp-side-promo-art">${icon('edit')}</span><strong>作業批閱</strong><small>${Number(S.pendingReviews||0)} 題待跟進</small></button>`:`<button type="button" class="mp-side-promo-card" data-page="contests"><span class="mp-side-promo-art">${icon('trophy')}</span><strong>挑戰更高</strong><small>攀向更遠</small></button>`;
+  const promo=$('#side-promo');if(promo)promo.innerHTML=S.user?.role==='teacher'?`<button type="button" class="mp-side-promo-card" data-page="mistakes"><span class="mp-side-promo-art">${icon('edit')}</span><strong>作業批閱</strong><small>${Number(S.pendingReviews||0)} 題待跟進</small></button>`:'';
   const labels={home:'首頁',contests:'數學比賽',guide:'新手上路',homework:S.user?.role==='teacher'?'作業成績':'我的作業',calendar:'日曆',board:'排行榜',mock:'模擬測驗',ai:'模型端點',bank:'數學題庫',practice:'自主練習',import:'試卷拆題入庫',mistakes:S.user?.role==='teacher'?'作業批閱':'我的錯題本',paper:'紙本批閱',paperbatch:'全班紙本批閱',classroom:(S.user?.role==='teacher'?'課堂應用':'課堂'),classroomRecords:'課堂紀錄',layout:'試卷修正排版',papers:'我的試卷',growth:'學習足跡',newq:'新增題目',assign:'佈置作業',coins:'金幣',settings:'設定與隱私'};$('#crumb').textContent=labels[page] || '數學題庫';renderCalculator();}
 
 let calCursor=null,calSelected=null;
@@ -189,8 +189,46 @@ function hero(){return `<section class="hero"><div class="hero-copy"><h2>開始�
 function topicStats(t){const a=S.attempts.filter(a=>a.topic===t && a.status==='graded');const max=a.reduce((n,a)=>n+a.maxScore,0);return {n:a.length,value:max?Math.round(100*a.reduce((n,a)=>n+a.score,0)/max):0};}
 function knowledge(){return `<section class="panel right-panel"><h2>${icon('growth')}知識點練習表現</h2><p class="panel-sub">以已批閱得分呈現，不等同能力診斷</p>${(()=>{const practiced=topics.map(t=>({t,st:topicStats(t)})).filter(x=>x.st.n>0).sort((a,b)=>a.st.value-b.st.value).slice(0,4);if(!practiced.length)return `<p class="panel-sub" style="margin:0">還沒有已批閱的練習，先做幾題就會顯示你的知識點表現。</p>`;return practiced.map(({t,st})=>`<div class="knowledge-row"><span>${esc(t)}</span><span>${st.value}%</span></div><div class="progress-track"><div class="progress-fill ${st.value<60?'gold':''}" style="width:${st.value}%"></div></div>`).join('');})()}<button class="text-button" data-page="growth" style="font-size:calc(13px*var(--fs))">查看完整學習足跡 ${icon('arrow')}</button></section>`;}
 function rightBank(){return `<div class="right-stack"><section class="panel right-panel"><h2>${icon('spark')}練習建議</h2><p class="panel-sub">依同一知識點推薦相似題與進階題</p><div class="roadmap"><div class="roadmap-item active"><span class="roadmap-circle">1</span>理解原題</div><div class="roadmap-item"><span class="roadmap-circle">2</span>相似鞏固</div><div class="roadmap-item"><span class="roadmap-circle">3</span>進階挑戰</div></div><div class="recommendation-mini"><div class="title-row"><span>今日建議</span><span>基礎 · 6 分</span></div><strong>從因式分解開始，<br>一步一步找出二次方程的根。</strong><button class="secondary wide" data-qid="1">進入練習 ${icon('arrow')}</button></div></section>${knowledge()}<section class="panel right-panel tip-panel"><h2>${icon('bulb')}解題小提示</h2><p>寫下你的解題步驟與思路，<br>教師批閱時更容易看出哪裡需要調整。</p><button class="text-button" data-action="hand-demo">試試手寫解題 ${icon('arrow')}</button></section></div>`;}
+// 題庫分類：每道題只歸入一個分類（依 POSTER_CATEGORY_LABELS 由上而下第一個命中的），
+// 這樣每個分類顯示的「N 題」與點進去的結果就必然一致，不會重複計算。
+const POSTER_CATEGORY_RULES=[
+  ['指數與對數',/指數|對數/],
+  ['函數與圖像',/函數|函式/],
+  ['數列',/數列|級數/],
+  ['不等式',/不等式/],
+  ['數論',/數論|數與數系|整數|因數|倍數|質數|餘數|同餘/],
+  ['組合數學',/排列|組合|計數|二項式/],
+  ['機率與統計',/概率|機率|統計|離差|集中趨勢|平均數|中位數|眾數|標準差/],
+  ['極限與微分',/極限|微分|積分|導數/]
+];
+const POSTER_CATEGORY_LABELS=POSTER_CATEGORY_RULES.map(r=>r[0]);
+// 分類篩選旁的快捷標籤（不是分類本身，只是把幾個分類合起來看）
+// 分類篩選旁的快捷標籤：把幾個分類合起來看，最後一個標籤 = 沒有歸入任何分類的題目
+const POSTER_CHIP_GROUPS={
+  '代數':['指數與對數','函數與圖像','不等式','數列'],
+  '函數':['函數與圖像'],
+  '數列':['數列'],
+  '不等式':['不等式'],
+  '統計概率':['機率與統計']
+};
+function posterCategoryOf(q){
+  const text=`${q.topic||''} ${q.subtopic||''}`;
+  for(const [label,re] of POSTER_CATEGORY_RULES)if(re.test(text))return label;
+  return '其他專題';
+}
+// label 可以是分類名稱，也可以是快捷標籤
+function posterQuestionMatches(q,label){
+  const hit=posterCategoryOf(q);
+  if(!label)return true;
+  if(label==='其他'||label==='其他專題')return hit==='其他專題';
+  if(POSTER_CATEGORY_LABELS.includes(label))return hit===label;
+  const group=POSTER_CHIP_GROUPS[label];
+  return group?group.includes(hit):false;
+}
+function posterTopicCount(label){return (S.questions||[]).filter(q=>posterQuestionMatches(q,label)).length;}
 function filteredQuestions(){
-  const list=S.questions.filter(q=>(topic==='全部題目'||q.topic===topic||topic==='我的收藏'&&bookmarks.has(q.id))&&(!subtopic||q.subtopic===subtopic)&&(!grade||q.grade===grade)&&(!level||q.level===Number(level))&&(!qtype||(q.qtype||'解答題')===qtype)&&(!search||`${q.title} ${q.content} ${q.tags.join(' ')} ${q.source} ${q.subtopic||''}`.toLowerCase().includes(search.toLowerCase()))&&(!onlyReview||needsReview(q)));
+  const matchesTopic=q=>posterTopicFilter!==null?posterQuestionMatches(q,posterTopicFilter):(topic==='全部題目'||q.topic===topic||topic==='我的收藏'&&bookmarks.has(q.id));
+  const list=S.questions.filter(q=>matchesTopic(q)&&(!subtopic||q.subtopic===subtopic)&&(!grade||q.grade===grade)&&(!level||q.level===Number(level))&&(!qtype||(q.qtype||'解答題')===qtype)&&(!search||`${q.title} ${q.content} ${q.topic} ${q.tags.join(' ')} ${q.source} ${q.subtopic||''}`.toLowerCase().includes(search.toLowerCase()))&&(!onlyReview||needsReview(q)));
   if(sortBy==='new'||sortBy==='old'){
     // 有入庫時間就照時間排；舊題目沒記錄時間，退回用 id（id 就是入庫順序）
     const at=q=>q.createdAt||'';
@@ -202,6 +240,9 @@ function filteredQuestions(){
 }
 let pickedQuestions=new Set();
 let onlyReview=false;   // 題庫只看待核驗的題目（作業端點會擋待核驗，這是補答案後的收尾動作）
+// 學生學習分析的海報分頁：學習概況 / 知識圖譜 / 競賽訓練
+let studentGrowthTab='overview';
+const STUDENT_GROWTH_TABS=[['overview','學習概況'],['topics','知識圖譜'],['contest','競賽訓練']];
 const needsReview=q=>/待.*(?:核驗|核验|審核|审核|確認|确认)/.test(`${q.source||''} ${(q.tags||[]).join(' ')}`);
 function fmtWhen(iso){
   if(!iso)return '未記錄';
@@ -236,11 +277,25 @@ const missingAnswers=S.user?.role==='teacher'?S.questions.filter(q=>!(q.answer||
 const missingReview=S.user?.role==='teacher'?S.questions.filter(needsReview).length:0;
 pickedQuestions.clear();$('#main').innerHTML=`<div class="mp-bank-page fade-in">${heading('QUESTION BANK','智能題庫','按知識分類探索題目，搜尋題目、知識點或試卷名稱。',`<button class="secondary" data-action="collection">${icon('bookmark')}我的收藏</button>${S.user?.role==='teacher'?`${missingAnswers?`<button class="secondary" id="ai-fill-answers">${icon('spark')}AI 補答案（${missingAnswers} 題）</button>`:''}<button class="secondary" data-page="newq">${icon('plus')}新增題目</button><button class="secondary" id="export-latex">${icon('file')}匯出 LaTeX</button><button class="secondary" id="export-questions">${icon('download')}匯出 CSV</button>`:''}<button class="primary" data-page="import">${icon('upload')}匯入試卷</button>`)}${!S.user?`<div class="field-hint" style="margin:-9px 0 17px">訪客預覽 · 以下為題庫示例，學習紀錄尚未開始。<button class="text-button" data-action="login" style="font-size:calc(13px*var(--fs));margin-left:8px">登入學習 ${icon('arrow')}</button></div>`:''}${hero()}${metrics()}<div class="bank-layout"><section class="panel bank-panel"><div class="panel-heading"><h2>精選題目 <span class="small-text" id="question-count"></span></h2><div class="segmented"><button data-view="list" class="${viewMode==='list'?'active':''}" aria-label="清單檢視">${icon('list')}</button><button data-view="grid" class="${viewMode==='grid'?'active':''}" aria-label="卡片檢視">${icon('bank')}</button></div></div><div class="filters"><label class="search-field">${icon('search')}<input id="question-search" value="${esc(search)}" placeholder="搜尋題目、知識點或試卷名稱…" aria-label="搜尋题目"></label><select id="grade-filter" aria-label="年級"><option value="">所有年級</option>${grades.map(g=>`<option ${grade===g?'selected':''}>${g}</option>`).join('')}</select><select id="level-filter" aria-label="難度"><option value="">所有難度</option>${[1,2,3].map(i=>`<option value="${i}" ${Number(level)===i?'selected':''}>${levels[i]}</option>`).join('')}</select><select id="qtype-filter" aria-label="題型"><option value="">所有題型</option>${qtypes.map(t=>`<option ${qtype===t?'selected':''}>${t}</option>`).join('')}</select>${S.user?.role==='teacher'&&missingReview?`<button class="topic-tab ${onlyReview?'active':''}" id="review-chip" aria-pressed="${onlyReview}">待核驗 ${missingReview}</button>`:''}<select id="sort-filter" aria-label="排序"><option value="new" ${sortBy==='new'?'selected':''}>最新入庫</option><option value="old" ${sortBy==='old'?'selected':''}>最舊入庫</option></select></div><div class="filters"><select id="topic-filter" aria-label="分類">${['全部題目',...topics,'我的收藏'].map(t=>`<option ${topic===t?'selected':''}>${esc(t)}</option>`).join('')}</select>${subtopicsOf(topic).length?`<select id="subtopic-filter" aria-label="子分類">${['全部子分類',...subtopicsOf(topic)].map(sb=>`<option ${subtopic===sb?'selected':''}>${esc(sb)}</option>`).join('')}</select>`:''}</div><div class="pick-bar" id="pick-bar" hidden><span id="pick-count"></span><button class="primary" id="pick-build">組成試卷</button><button class="secondary" id="pick-verify" hidden>核驗已選</button><button class="secondary" id="pick-edit">批次修改</button><button class="text-button" id="pick-delete" style="color:#b8453b">刪除</button><button class="secondary" id="pick-clear">清除</button></div><div class="question-list ${viewMode}" id="question-list"></div><div class="pagination" id="pagination"></div></section>${rightBank()}</div></div>`;renderList();
 const categorySymbols=['a²','√','∑','≠','π','C(n,k)','△','∫','∞'];
-const categoryCards=topics.slice(0,9).map((name,i)=>{const count=(S.questions||[]).filter(q=>q.topic===name).length;return `<button type="button" class="mp-bank-category${topic===name?' active':''}" data-bank-topic="${esc(name)}"><span class="mp-bank-symbol tone-${i%6}">${categorySymbols[i%categorySymbols.length]}</span><span class="mp-bank-category-copy"><strong>${esc(name)}</strong><small>${count} 題</small></span><span class="mp-feature-arrow">${icon('arrow')}</span></button>`;}).join('');
-const categorySection=document.createElement('section');categorySection.className='mp-bank-categories';categorySection.innerHTML=`<div class="mp-bank-category-head"><div><span class="mp-kicker">SMART QUESTION BANK</span><h2>多層知識分類</h2></div><span class="small-text">共 ${S.questions.length} 題</span></div><div class="mp-bank-category-grid">${categoryCards}</div>`;
+const posterGroups=[
+  ['指數與對數','category-exponents'],['函數與圖像','category-functions'],['數列','category-sequences'],
+  ['不等式','category-inequality'],['數論','category-number-theory'],['組合數學','category-combinatorics'],
+  ['機率與統計','category-probability'],['極限與微分','category-calculus'],['其他專題','category-other']
+];
+const posterGroupsForStudent=S.user?.role==='student';
+const categoryCards=posterGroupsForStudent?posterGroups.map(([name,iconFile],i)=>{
+  const count=posterTopicCount(name);
+  const active=posterTopicGroup===name;
+  return `<button type="button" class="mp-poster-bank-card tone-${i%6}${active?' active':''}" data-bank-group="${esc(name)}"><img class="mp-poster-bank-symbol" src="/poster-icons/${iconFile}.png" alt="" aria-hidden="true"><span class="mp-poster-bank-copy"><strong>${esc(name)}</strong><small>${count} 題</small></span></button>`;
+}).join(''):topics.slice(0,9).map((name,i)=>{const count=(S.questions||[]).filter(q=>q.topic===name).length;return `<button type="button" class="mp-bank-category${topic===name?' active':''}" data-bank-topic="${esc(name)}"><span class="mp-bank-symbol tone-${i%6}">${categorySymbols[i%categorySymbols.length]}</span><span class="mp-bank-category-copy"><strong>${esc(name)}</strong><small>${count} 題</small></span><span class="mp-feature-arrow">${icon('arrow')}</span></button>`;}).join('');
+const bankChips=['全部','代數','函數','數列','不等式','統計概率','其他專題'];
+const categorySection=document.createElement('section');categorySection.className=posterGroupsForStudent?'mp-poster-bank-section':'mp-bank-categories';categorySection.innerHTML=posterGroupsForStudent?`<div class="mp-poster-bank-bar"><label class="search-field">${icon('search')}<input id="poster-bank-search" value="${esc(search)}" placeholder="搜尋題目、知識點..." aria-label="搜尋題目"></label><button class="primary" id="poster-bank-search-btn">${icon('search')}搜尋</button></div><div class="mp-poster-bank-chips">${bankChips.map(label=>`<button type="button" class="mp-poster-bank-chip${posterTopicChip===label?' active':''}" data-bank-chip="${esc(label)}">${label}</button>`).join('')}</div><div class="mp-poster-bank-grid">${categoryCards}</div>`:`<div class="mp-bank-category-head"><div><span class="mp-kicker">SMART QUESTION BANK</span><h2>多層知識分類</h2></div><span class="small-text">共 ${S.questions.length} 題</span></div><div class="mp-bank-category-grid">${categoryCards}</div>`;
 const bankPanel=$('#main .bank-panel');if(bankPanel){const tabs=bankPanel.querySelector('.topic-tabs');bankPanel.insertBefore(categorySection,tabs||$('#question-list'));}
-const bankRoot=$('#main .mp-bank-page');if(bankRoot)bankRoot.classList.toggle('has-topic',topic!=='全部題目'||!!search||!!grade||!!level||!!qtype||sortBy!=='new'||onlyReview);
-$$('[data-bank-topic]',categorySection).forEach(b=>b.onclick=()=>{topic=b.dataset.bankTopic;subtopic='';currentPage=1;bank();requestAnimationFrame(()=>$('#main .question-list')?.scrollIntoView({behavior:'smooth',block:'start'}));});
+const bankRoot=$('#main .mp-bank-page');if(bankRoot)bankRoot.classList.toggle('has-topic',posterTopicFilter!==null||topic!=='全部題目'||!!search||!!grade||!!level||!!qtype||sortBy!=='new'||onlyReview);
+$$('[data-bank-topic]',categorySection).forEach(b=>b.onclick=()=>{posterTopicFilter=null;posterTopicGroup='';posterTopicChip='全部';topic=b.dataset.bankTopic;subtopic='';currentPage=1;bank();requestAnimationFrame(()=>$('#main .question-list')?.scrollIntoView({behavior:'smooth',block:'start'}));});
+$$('[data-bank-group]',categorySection).forEach(b=>b.onclick=()=>{posterTopicGroup=b.dataset.bankGroup;posterTopicChip='全部';posterTopicFilter=posterTopicGroup;topic='全部題目';subtopic='';currentPage=1;bank();});
+$$('[data-bank-chip]',categorySection).forEach(b=>b.onclick=()=>{posterTopicChip=b.dataset.bankChip;posterTopicGroup='';posterTopicFilter=posterTopicChip==='全部'?null:posterTopicChip;topic='全部題目';subtopic='';currentPage=1;bank();});
+const posterSearch=$('#poster-bank-search');if(posterSearch){posterSearch.oninput=e=>{search=e.target.value;currentPage=1;renderList();};const btn=$('#poster-bank-search-btn');if(btn)btn.onclick=()=>{search=posterSearch.value;currentPage=1;renderList();$('#main .bank-panel')?.scrollIntoView({behavior:'smooth',block:'start'});};}
 const pendingPicked=()=>[...pickedQuestions].filter(id=>{const q=S.questions.find(x=>x.id===id);return q&&needsReview(q);});
 const syncPickBar=()=>{
   const bar=$('#pick-bar');if(!bar)return;
@@ -275,7 +330,7 @@ const reviewChip=$('#review-chip');
 if(reviewChip)reviewChip.onclick=()=>{onlyReview=!onlyReview;bank();};
 $('#pick-delete').onclick=()=>bulkDeleteQuestions();
 $('#question-search').addEventListener('input',e=>{search=e.target.value;currentPage=1;renderList();});$('#grade-filter').addEventListener('change',e=>{grade=e.target.value;currentPage=1;renderList();});$('#level-filter').addEventListener('change',e=>{level=e.target.value;currentPage=1;renderList();});$('#qtype-filter').addEventListener('change',e=>{qtype=e.target.value;currentPage=1;renderList();});$('#sort-filter').addEventListener('change',e=>{sortBy=e.target.value;currentPage=1;renderList();});
-$('#topic-filter').addEventListener('change',e=>{topic=e.target.value;subtopic='';currentPage=1;bank();});
+$('#topic-filter').addEventListener('change',e=>{posterTopicFilter=null;posterTopicGroup='';posterTopicChip='全部';topic=e.target.value;subtopic='';currentPage=1;bank();});
 const subFilter=$('#subtopic-filter');
 if(subFilter)subFilter.addEventListener('change',e=>{subtopic=e.target.value;currentPage=1;renderList();});const fillBtn=$('#ai-fill-answers');
 if(fillBtn)fillBtn.onclick=async()=>{
@@ -370,8 +425,8 @@ function renderList(){
   const list=filteredQuestions(),size=5,total=Math.ceil(list.length/size);
   currentPage=Math.max(1,Math.min(currentPage,total||1));
   const root=$('#main .mp-bank-page');
-  if(root)root.classList.toggle('has-topic',topic!=='全部題目'||!!search||!!grade||!!level||!!qtype||sortBy!=='new'||onlyReview);
-  $('#question-count').textContent=`${list.length} 題${topic==='我的收藏'?' · 我的收藏':''}`;
+  if(root)root.classList.toggle('has-topic',posterTopicFilter!==null||topic!=='全部題目'||!!search||!!grade||!!level||!!qtype||sortBy!=='new'||onlyReview);
+  $('#question-count').textContent=`${posterTopicFilter!==null?'分類 ':''}${list.length} 題${topic==='我的收藏'?' · 我的收藏':''}`;
   $('#question-list').innerHTML=list.length?list.slice((currentPage-1)*size,currentPage*size).map((q,i)=>questionCard(q,(currentPage-1)*size+i+1)).join(''):empty('還沒有符合的題目','試試更換分類、難度或搜尋關鍵字。');
   $('#pagination').innerHTML=`<span>顯示 ${list.length?(currentPage-1)*size+1:0}–${Math.min(currentPage*size,list.length)} / 共 ${list.length} 題</span><div class="pagination-buttons"><button data-pagination="${currentPage-1}" ${currentPage<=1?'disabled':''} aria-label="上一頁">‹</button>${Array.from({length:Math.min(total,7)},(_,i)=>`<button data-pagination="${i+1}" class="${currentPage===i+1?'active':''}">${i+1}</button>`).join('')}<button data-pagination="${currentPage+1}" ${currentPage>=total?'disabled':''} aria-label="下一頁">›</button></div>`;
 }

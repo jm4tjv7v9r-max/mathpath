@@ -2044,7 +2044,14 @@ button.primary.mp-guest-login{display:none}
   button.primary.mp-task-enter{min-height:32px;padding:6px 12px;font-size:13px}
 }
 /* Bottom-row readability: larger week chart labels and leaderboard details. */
+.contest-heading-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.contest-heading-actions .small-text{white-space:nowrap}
+.contest-heading-actions button{min-height:38px;white-space:nowrap}
+@media(min-width:1000px){
+  .mp-middle-grid,.mp-bottom-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 @media(min-width:1200px){
+  .mp-middle-grid,.mp-bottom-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .mp-bottom-grid{height:210px;gap:12px}
   .mp-bottom-grid>.mp-dashboard-panel{height:100%;padding:16px 18px;overflow:hidden}
   .mp-bottom-grid .mp-section-heading{margin-bottom:8px}
@@ -2072,5 +2079,409 @@ button.primary.mp-guest-login{display:none}
   .mp-board-own{font-size:18px;padding-right:90px}
   .mp-board-own small{font-size:12px}
   .mp-board-panel>.text-button{font-size:14px!important;bottom:16px;right:18px}
+}
+/* ─────────────────────────────────────────────────────────────
+   Poster-matched student UI. Background artwork is intentionally unchanged.
+   ───────────────────────────────────────────────────────────── */
+html[data-role="student"] .topbar-links,
+html[data-role="student"] .topbar-left:after,
+html[data-role="student"] .breadcrumbs>span,
+html[data-role="student"] .breadcrumbs>strong,
+html[data-role="student"] #side-promo{display:none!important}
+html[data-role="student"] #avatar .mp-avatar-name,
+html[data-role="student"] #avatar>svg{display:none!important}
+html[data-role="student"] #avatar{padding:0;width:36px;height:36px;border-radius:50%;overflow:hidden}
+html[data-role="student"] #avatar .mp-avatar-mark{width:100%;height:100%;border-radius:50%;color:transparent}
+
+/* Student home: greeting, six subject cards, then learning statistics. */
+.mp-poster-home .mp-primary-area{height:auto;min-height:0;padding:18px 22px;gap:14px}
+.mp-poster-home .mp-greeting-avatar{display:none}
+.mp-poster-home .mp-topline{display:block;min-height:0}
+.mp-poster-home .mp-topline>.mp-stat-row{display:none}
+.mp-poster-home .mp-greeting h1{font-size:30px}
+.mp-poster-home .mp-greeting p{font-size:14px;margin-top:4px}
+.mp-poster-home .mp-feature-grid{width:100%;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mp-poster-home .mp-feature-card{position:relative;flex-direction:column;align-items:center;justify-content:center;text-align:center;height:104px;min-height:104px;padding:10px 12px;gap:6px}
+.mp-poster-home .mp-feature-icon{flex-basis:42px;width:42px;height:42px;border-radius:12px}
+.mp-poster-home .mp-feature-icon .icon{width:22px;height:22px}
+.mp-poster-home .mp-feature-copy{text-align:center}
+.mp-poster-home .mp-feature-copy strong{font-size:17px}
+.mp-poster-home .mp-feature-copy small{font-size:11.5px}
+.mp-poster-home .mp-feature-arrow{position:absolute;right:9px;top:9px;width:20px;height:20px;border:0;background:transparent;color:#8f7aa7}
+.mp-poster-stats{position:relative;z-index:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0;padding:0;border:0;background:transparent}
+.mp-poster-stat{display:flex;align-items:center;gap:12px;width:100%;height:82px;min-height:82px;padding:11px 14px;border:1px solid #ece5f5;border-radius:14px;background:#fff}
+.mp-poster-stat>i{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border-radius:12px;background:#f0e9fb;color:#7043b2}
+.mp-poster-stat>i .icon{width:20px;height:20px}
+.mp-poster-stat.tone-green>i{background:#e6f6ef;color:#1b9a6b}
+.mp-poster-stat.tone-amber>i{background:#fff1d7;color:#c58212}
+.mp-poster-stat span{display:block;font-size:11.5px;color:#7b6d8d}
+.mp-poster-stat strong{display:block;margin-top:2px;font-size:24px;line-height:1.1;color:#30204d}
+.mp-poster-stat strong small{font-size:11px;color:#7b6d8d;margin-left:3px}
+
+/* Student question bank: clean search row, category chips, nine subject cards. */
+html[data-role="student"] body[data-page="bank"] .mp-bank-page>.page-heading,
+html[data-role="student"] body[data-page="bank"] .mp-bank-page>.hero,
+html[data-role="student"] body[data-page="bank"] .mp-bank-page>.metric-row,
+html[data-role="student"] body[data-page="bank"] .bank-panel>.panel-heading,
+html[data-role="student"] body[data-page="bank"] .bank-panel>.filters{display:none!important}
+.mp-poster-bank-bar{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.mp-poster-bank-bar .search-field{flex:1;height:44px;border-radius:12px;background:#fff}
+.mp-poster-bank-bar input{font-size:14px}
+.mp-poster-bank-bar button{min-height:44px;padding:0 18px;border-radius:12px;font-size:14px}
+.mp-poster-bank-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.mp-poster-bank-chip{min-height:32px;padding:6px 15px;border:1px solid #e3d8ef;border-radius:999px;background:#fff;color:#675879;font-size:12.5px;font-weight:650}
+.mp-poster-bank-chip.active{background:var(--green);border-color:var(--green);color:#fff}
+.mp-poster-bank-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.mp-poster-bank-card{display:flex;align-items:center;gap:12px;min-height:76px;padding:11px 13px;border:1px solid #e9e1f3;border-radius:13px;background:#fff;text-align:left;color:#30204d}
+.mp-poster-bank-card:hover{border-color:#b995e3;transform:translateY(-1px)}
+.mp-poster-bank-card.active{border-color:var(--green);box-shadow:0 0 0 2px rgba(103,56,189,.1)}
+.mp-poster-bank-symbol{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:11px;background:#f1e9fb;color:#7043b2;font-size:17px;font-style:italic;font-weight:700}
+.mp-poster-bank-card.tone-1 .mp-poster-bank-symbol{background:#e8f1ff;color:#3478d0}
+.mp-poster-bank-card.tone-2 .mp-poster-bank-symbol{background:#e7f7ef;color:#1b9a6b}
+.mp-poster-bank-card.tone-3 .mp-poster-bank-symbol{background:#fff0e2;color:#d5842c}
+.mp-poster-bank-card.tone-4 .mp-poster-bank-symbol{background:#fce9f1;color:#c6488d}
+.mp-poster-bank-card.tone-5 .mp-poster-bank-symbol{background:#fff4d8;color:#b9891a}
+.mp-poster-bank-copy strong{display:block;font-size:14px}
+.mp-poster-bank-copy small{display:block;margin-top:3px;color:#81718f;font-size:11px}
+html[data-role="student"] body[data-page="bank"] .mp-bank-page.has-topic .mp-poster-bank-grid{display:none}
+/* Poster answer, result, mistakes and analysis layouts. */
+html[data-role="student"] .topbar #help-btn{display:none!important}
+html[data-role="student"] .sidebar .count{display:none!important}
+.mp-poster-home .mp-feature-arrow{display:none}
+
+html[data-role="student"] body[data-page="practice"] .mp-answer-page>.page-heading,
+html[data-role="student"] body[data-page="practice"] .mp-answer-page>.back-button,
+html[data-role="student"] body[data-page="practice"] .mp-answer-page>.quiz-clock,
+html[data-role="student"] body[data-page="practice"] .practice-question .question-top .badge:not(.q-code-badge),
+html[data-role="student"] body[data-page="practice"] .practice-question .question-top .bookmark,
+html[data-role="student"] body[data-page="practice"] .practice-question>h2,
+html[data-role="student"] body[data-page="practice"] .question-meta,
+html[data-role="student"] body[data-page="practice"] .section-head,
+html[data-role="student"] body[data-page="practice"] .practice-tabs,
+html[data-role="student"] body[data-page="practice"] .form-field,
+html[data-role="student"] body[data-page="practice"] .ai-options,
+html[data-role="student"] body[data-page="practice"] .right-stack .right-panel:nth-child(2){display:none!important}
+html[data-role="student"] body[data-page="practice"] .mp-answer-page{padding-top:10px}
+html[data-role="student"] body[data-page="practice"] .practice-layout{grid-template-columns:minmax(0,1.7fr) minmax(260px,.75fr);gap:12px}
+html[data-role="student"] body[data-page="practice"] .practice-panel{padding:18px}
+html[data-role="student"] body[data-page="practice"] .q-code-badge{font-size:14px;background:transparent;border:0;padding:0;color:#30204d;font-weight:800}
+html[data-role="student"] body[data-page="practice"] .practice-question .question-body{font-size:18px;color:#30204d;line-height:1.8}
+html[data-role="student"] body[data-page="practice"] .right-stack .right-panel:first-child{background:linear-gradient(160deg,#f5ecff,#fff)}
+html[data-role="student"] body[data-page="practice"] .right-stack .right-panel:first-child h2{color:#5b2fa5;font-size:18px}
+html[data-role="student"] body[data-page="practice"] .right-stack .right-panel:first-child p{font-size:14px;line-height:1.7;color:#5f5370}
+html[data-role="student"] body[data-page="practice"] .right-stack .right-panel:first-child .text-button{width:100%;margin-top:10px;justify-content:center;border:1px solid #d8c2f2;border-radius:10px;padding:8px;font-size:13px;color:#5b2fa5}
+html[data-role="student"] body[data-page="practice"] .submit-row{justify-content:flex-end}
+html[data-role="student"] body[data-page="practice"] .submit-row .small-text{display:none}
+html[data-role="student"] body[data-page="practice"] #submit-answer{font-size:15px;padding:11px 22px;border-radius:12px}
+
+html[data-role="student"] .mp-poster-result .result{border:0;background:transparent;padding:0}
+html[data-role="student"] .mp-poster-result>.page-heading{display:none}
+html[data-role="student"] .mp-poster-result .result-title{height:auto;background:transparent;color:#16824b;font-size:32px;font-weight:850;letter-spacing:-.5px;margin:10px 0 18px}
+html[data-role="student"] .mp-poster-result .result-title .icon{width:44px;height:44px;padding:9px;border-radius:50%;background:#16824b;color:#fff;margin-right:12px}
+html[data-role="student"] .mp-poster-result .result-score{font-size:26px;margin-left:12px}
+html[data-role="student"] .mp-poster-result .result-score small{font-size:20px}
+html[data-role="student"] .mp-poster-result .result>p {display:none}
+html[data-role="student"] .mp-poster-result .result-step{display:flex;align-items:center;justify-content:space-between;padding:10px 0;margin:0;border-bottom:1px solid #f1ecf6}
+html[data-role="student"] .mp-poster-result .result-step .icon{color:#16824b}
+html[data-role="student"] .mp-poster-result .result-step strong{font-size:15px}
+html[data-role="student"] .mp-poster-result .learning-advice{border:1px solid #e5d4f8;border-radius:18px;background:linear-gradient(145deg,#f5ecff,#fff)}
+html[data-role="student"] .mp-poster-result .learning-advice .advice-heading{color:#5b2fa5;font-size:18px}
+html[data-role="student"] .mp-poster-result .result-actions{display:none}
+html[data-role="student"] .mp-poster-result .result-details-btn{display:inline-flex;margin-top:12px;padding:9px 16px;border:1px solid #b995e3;border-radius:10px;color:#5b2fa5;background:#fff;font-weight:700;cursor:pointer}
+
+html[data-role="student"] body[data-page="mistakes"] .mp-records-page>.page-heading,
+html[data-role="student"] body[data-page="mistakes"] .mp-record-overview,
+html[data-role="student"] body[data-page="mistakes"] .history-filters{display:none!important}
+.mp-poster-tabs{display:flex;gap:8px;margin:0 0 12px}
+.mp-poster-tabs button{min-height:34px;padding:7px 16px;border:1px solid #e3d8ef;border-radius:999px;background:#fff;color:#675879;font-size:13px;font-weight:650}
+.mp-poster-tabs button.active{background:var(--green);border-color:var(--green);color:#fff}
+.mp-poster-mistakes-layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:12px}
+.mp-poster-table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e9e1f3;border-radius:14px;overflow:hidden}
+.mp-poster-table th,.mp-poster-table td{padding:12px 14px;text-align:left;border-bottom:1px solid #f1ebf6;font-size:13px;color:#4a3b5c}
+.mp-poster-table th{background:#faf7ff;color:#6b5d7f;font-size:12px}
+.mp-poster-table tr:last-child td{border-bottom:0}
+.mp-poster-mastery{display:inline-flex;align-items:center;gap:8px}
+.mp-poster-mastery i{display:block;width:70px;height:7px;border-radius:999px;background:#eee7f5;overflow:hidden}
+.mp-poster-mastery i:before{content:"";display:block;width:var(--w);height:100%;background:var(--green)}
+.mp-poster-recommend{display:flex;flex-direction:column;gap:10px;min-height:180px;padding:16px;border:1px solid #e5d8f5;border-radius:16px;background:linear-gradient(155deg,#f4ebff,#fff)}
+.mp-poster-recommend h2{color:#5b2fa5;font-size:16px}
+.mp-poster-recommend p{font-size:14px;line-height:1.6;color:#60536f}
+.mp-poster-recommend button{margin-top:auto;justify-content:center}
+
+html[data-role="student"] body[data-page="growth"] .mp-poster-growth{padding-top:10px}
+html[data-role="student"] body[data-page="growth"] .mp-poster-growth .mp-analytics-grid{grid-template-columns:1fr 1.35fr;gap:12px}
+html[data-role="student"] body[data-page="growth"] .mp-poster-growth .mp-analytics-card{min-height:390px;padding:18px}
+html[data-role="student"] body[data-page="growth"] .mp-poster-growth .mp-section-heading{margin-bottom:8px}
+html[data-role="student"] body[data-page="growth"] .mp-poster-growth .mp-radar-svg{width:100%;height:300px}
+html[data-role="student"] body[data-page="growth"] .mp-poster-growth .mp-trend-svg{width:100%;height:300px}
+/* Responsive poster layouts: retain the same visual language without squeezing content. */
+html[data-role="student"] .mp-poster-growth [data-student-growth-panel]{display:none}
+html[data-role="student"] .mp-poster-growth [data-student-growth-panel][hidden]{display:none!important}
+html[data-role="student"] .mp-poster-growth.view-overview [data-student-growth-panel="overview"],
+html[data-role="student"] .mp-poster-growth.view-topics [data-student-growth-panel="topics"],
+html[data-role="student"] .mp-poster-growth.view-contest [data-student-growth-panel="contest"]{display:block}
+html[data-role="student"] .mp-poster-growth.view-overview [data-student-growth-panel="overview"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}
+html[data-role="student"] .mp-poster-growth.view-overview [data-student-growth-panel="overview"] .mp-analytics-card{min-height:390px}
+html[data-role="student"] .mp-poster-growth.view-topics [data-student-growth-panel="topics"],
+html[data-role="student"] .mp-poster-growth.view-contest [data-student-growth-panel="contest"]{max-width:none}
+html[data-role="student"] .mp-poster-growth.view-overview [data-student-growth-panel="overview"].mp-next-step{display:flex;flex-direction:column;align-items:flex-start;gap:7px}
+html[data-role="student"] .mp-poster-growth.view-overview [data-student-growth-panel="overview"].mp-next-step h2,
+html[data-role="student"] .mp-poster-growth.view-overview [data-student-growth-panel="overview"].mp-next-step p{width:100%}
+html[data-role="student"] .mp-poster-growth.view-overview [data-student-growth-panel="overview"].mp-next-step .primary{margin-top:auto;width:auto;align-self:flex-start}
+/* 單一面板的分頁（知識圖譜 / 競賽訓練）依內容高度，不要留大片空白 */
+html[data-role="student"] .mp-poster-growth.view-topics [data-student-growth-panel="topics"],
+html[data-role="student"] .mp-poster-growth.view-contest [data-student-growth-panel="contest"]{min-height:0;height:auto}
+html[data-role="student"] .mp-poster-growth.view-topics [data-student-growth-panel="topics"] .growth-panel,
+html[data-role="student"] .mp-poster-growth.view-contest [data-student-growth-panel="contest"] .growth-panel{min-height:0;height:auto;overflow:visible}
+@media(max-width:740px){
+  .mp-poster-home .mp-primary-area{padding:15px 14px}
+  .mp-poster-home .mp-feature-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .mp-poster-home .mp-feature-card{min-height:86px;padding:9px 8px}
+  .mp-poster-home .mp-feature-copy strong{font-size:15px}
+  .mp-poster-home .mp-feature-copy small{font-size:10.5px}
+  .mp-poster-stats{padding:12px}
+  .mp-poster-stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .mp-poster-stat{min-height:64px;padding:9px;gap:8px}
+  .mp-poster-stat>i{flex-basis:32px;width:32px;height:32px}
+  .mp-poster-stat span{font-size:10px}
+  .mp-poster-stat strong{font-size:20px}
+  .mp-poster-bank-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
+  .mp-poster-bank-bar button{padding:0 12px;font-size:12px}
+  .mp-poster-bank-chips{gap:6px;overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px}
+  .mp-poster-bank-chip{flex:0 0 auto;min-height:30px;padding:5px 12px;font-size:12px}
+  .mp-poster-bank-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .mp-poster-bank-card{min-height:68px;gap:8px;padding:9px}
+  .mp-poster-bank-symbol{flex-basis:34px;width:34px;height:34px;font-size:15px}
+  .mp-poster-bank-copy strong{font-size:12px}
+  .mp-poster-bank-copy small{font-size:10px}
+  .mp-poster-mistakes-layout{grid-template-columns:1fr}
+  .mp-poster-table{display:block;overflow-x:auto;white-space:nowrap}
+  .mp-poster-table th,.mp-poster-table td{padding:10px;font-size:12px}
+  .mp-poster-recommend{min-height:140px}
+  html[data-role="student"] body[data-page="practice"] .mp-answer-page .practice-layout{grid-template-columns:1fr}
+  html[data-role="student"] body[data-page="practice"] .practice-panel{padding:12px}
+  html[data-role="student"] body[data-page="practice"] .practice-question .question-body{font-size:16px;line-height:1.65}
+  .mp-poster-tabs{overflow-x:auto;white-space:nowrap}
+  html[data-role="student"] .mp-poster-growth.view-overview .mp-analytics-grid{grid-template-columns:1fr}
+  html[data-role="student"] .mp-poster-growth .mp-analytics-card{min-height:0;padding:14px}
+  html[data-role="student"] .mp-poster-growth .mp-radar-svg,
+  html[data-role="student"] .mp-poster-growth .mp-trend-svg{height:240px}
+}
+@media(max-width:420px){
+  .mp-poster-home .mp-greeting h1{font-size:25px}
+  .mp-poster-stats-grid{grid-template-columns:1fr}
+  .mp-poster-bank-grid{grid-template-columns:1fr}
+  .mp-poster-bank-card{min-height:62px}
+  .mp-poster-result .result-title{font-size:24px!important;flex-wrap:wrap}
+  .mp-poster-result .result-score{font-size:20px!important}
+}
+/* Reference typography and poster-cropped pictograms (background art remains unchanged). */
+html[data-role="student"] .poster-icon-back{transform:scaleX(-1)}
+html[data-role="student"] .nav-item.active .poster-source-icon{filter:brightness(0) saturate(100%) invert(25%) sepia(38%) saturate(3047%) hue-rotate(242deg) brightness(88%) contrast(94%)}
+html[data-role="student"] .brand-mark-crop{display:block;width:38px;height:38px;flex:0 0 38px;object-fit:contain;border-radius:10px}
+html[data-role="student"] .mp-greeting p{color:#625f7d;font-size:14px;line-height:1.55}
+html[data-role="student"] .mp-poster-home .mp-feature-copy strong{color:#292366;font-size:clamp(15px,.92vw,18px);font-weight:750}
+html[data-role="student"] .mp-poster-home .mp-feature-copy small{color:#625f7e;font-size:clamp(11px,.68vw,13px);line-height:1.4}
+html[data-role="student"] .mp-poster-home .mp-feature-icon{background:transparent;color:transparent}
+html[data-role="student"] .mp-poster-home .mp-feature-icon .poster-source-icon{width:48px;height:48px;border-radius:11px;object-fit:contain}
+html[data-role="student"] .mp-poster-stats{align-items:stretch}
+html[data-role="student"] .mp-poster-stat{width:100%;height:82px;min-height:82px;border-color:#e4e2ef;background:#fff}
+html[data-role="student"] .mp-poster-stat>.poster-stat-source{width:44px;height:44px;object-fit:contain;border-radius:12px}
+html[data-role="student"] .page-heading h1,html[data-role="student"] .mp-section-heading h2,html[data-role="student"] .mp-dashboard-panel h2{color:#292466}
+html[data-role="student"] .mp-poster-tabs button{color:#5f5c7c;font-size:14px}
+html[data-role="student"] .mp-poster-tabs button.active{background:#7040d5;border-color:#7040d5;color:#fff}
+html[data-role="student"] .mp-poster-table th{color:#5e5b7b;background:#f7f5fc}
+html[data-role="student"] .mp-poster-table td{color:#3c396c}
+html[data-role="student"] .mp-poster-recommend h2{color:#6035b2}
+html[data-role="student"] .mp-poster-recommend p{color:#625f7d}
+html[data-role="student"] .mp-poster-mastery{color:#4d4971}
+html[data-role="student"] .mp-poster-mastery i:before{background:#7541d5}
+
+/* User follow-up: align the student home, question toolbar, mock form and analysis cards. */
+.mp-poster-home .mp-poster-stats{width:100%;margin:0;}
+.mp-poster-home .mp-poster-stat{height:82px;min-height:82px;}
+.mp-poster-home .mp-feature-grid{grid-auto-rows:104px;}
+.mp-poster-home .mp-feature-card{height:100%;min-height:0;}
+.mp-poster-bank-section{padding-top:14px;}
+.mp-poster-bank-bar{min-height:46px;margin-top:0;margin-bottom:16px;}
+.mp-poster-bank-bar .search-field,.mp-poster-bank-bar button{height:46px;min-height:46px;}
+.mp-poster-bank-chips{margin-bottom:16px;}
+.mp-poster-bank-grid{grid-auto-rows:minmax(76px,auto);}
+@media(min-width:1200px){
+  .mp-poster-home .mp-middle-grid,.mp-poster-home .mp-bottom-grid{grid-template-columns:repeat(3,minmax(0,1fr));}
+  .mp-poster-home .mp-middle-grid>.mp-dashboard-panel{height:250px;min-height:250px;}
+  .mp-poster-home .mp-bottom-grid{height:210px;}
+  .mp-poster-home .mp-bottom-grid>.mp-dashboard-panel{height:100%;min-height:0;}
+  .mp-mock-page .form-grid{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;}
+  .mp-poster-growth{display:block;}
+  .mp-poster-growth>.mp-poster-tabs{display:flex;margin-bottom:12px;}
+  .mp-poster-growth>.mp-analytics-grid{display:contents;}
+  .mp-poster-growth .mp-analytics-card,.mp-poster-growth .growth-panel{height:100%;min-height:340px;padding:18px;overflow:hidden;}
+  .mp-poster-growth .mp-analytics-card{display:flex;flex-direction:column;}
+  .mp-poster-growth .mp-radar-svg,.mp-poster-growth .mp-trend-svg{width:100%;height:260px;flex:1;min-height:0;}
+  .mp-poster-growth .growth-panel.mp-next-step{display:flex;flex-direction:column;}
+  .mp-poster-growth .growth-panel.mp-next-step .primary{margin-top:auto;align-self:flex-start;}
+  .mp-poster-growth .growth-panel.mp-contest-cta[data-student-growth-panel]{display:none}
+  .mp-poster-growth .growth-panel.mp-contest-cta{display:flex;grid-column:auto!important;align-items:flex-start;flex-direction:column;}
+  .mp-poster-growth .growth-panel.mp-contest-cta .mp-contest-actions{margin-top:auto;}
+  html[data-role="student"] .mp-poster-growth .growth-panel:last-child{grid-column:auto!important;}
+}
+@media(min-width:1000px) and (max-width:1199px){
+  .mp-mock-page .form-grid{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;}
+  .mp-poster-growth{grid-template-columns:repeat(3,minmax(0,1fr));}
+  .mp-poster-growth>.mp-analytics-grid{display:contents;}
+  .mp-poster-growth .mp-analytics-card,.mp-poster-growth .growth-panel{min-height:320px;padding:15px;overflow:hidden;}
+  .mp-poster-growth .mp-analytics-card{display:flex;flex-direction:column;}
+  .mp-poster-growth .mp-radar-svg,.mp-poster-growth .mp-trend-svg{width:100%;height:235px;flex:1;min-height:0;}
+  .mp-poster-growth .growth-panel.mp-contest-cta{grid-column:auto!important;display:flex;align-items:flex-start;flex-direction:column;}
+}
+@media(min-width:741px) and (max-width:999px){
+  .mp-mock-page .form-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .mp-poster-growth{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+  .mp-poster-growth>.mp-analytics-grid{display:contents;}
+  .mp-poster-growth .growth-panel.mp-contest-cta{grid-column:auto!important;display:flex;align-items:flex-start;flex-direction:column;}
+}
+@media(max-width:740px){
+  .mp-poster-home .mp-feature-card{height:100%;}
+  .mp-poster-home .mp-poster-stats{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .mp-poster-home .mp-poster-stat{height:72px;min-height:72px;}
+  .mp-poster-home .mp-middle-grid,.mp-poster-home .mp-bottom-grid{grid-template-columns:1fr;}
+  .mp-mock-page .form-grid{grid-template-columns:1fr;}
+  .mp-poster-growth{display:grid;grid-template-columns:1fr;gap:10px;}
+  .mp-poster-growth>.mp-analytics-grid{display:grid;grid-template-columns:1fr;gap:10px;}
+  .mp-poster-growth .mp-analytics-card,.mp-poster-growth .growth-panel{min-height:0;}
+  .mp-poster-growth .growth-panel.mp-contest-cta{grid-column:auto!important;}
+}
+@media(max-width:420px){
+  .mp-poster-home .mp-poster-stats{grid-template-columns:1fr;}
+}
+/* Final reference color/typography pass for student pages. */
+html[data-role="student"]{
+  --ink:#302078;--muted:#64617f;--muted-2:#77758f;--green:#7040d5;--green-dark:#4c2fb2;--mint:#eee8ff;
+  --accent:#7040d5;--bg:#f7f6fc;--paper:#fff;--border:#e4e3ef;
+  font-family:"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif;color:#302078;
+}
+html[data-role="student"] body{background:#f7f6fc;color:#302078;font-family:"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif}
+html[data-role="student"] main{color:#302078}
+html[data-role="student"] .brand{color:#302078;font-size:clamp(21px,1.55vw,30px);font-weight:800;letter-spacing:-.4px}
+html[data-role="student"] .brand small{color:#696681;font-size:11px;font-weight:600;letter-spacing:.55px}
+html[data-role="student"] .brand-mark-crop{display:block;width:38px;height:38px;flex:0 0 38px;object-fit:contain;border-radius:10px}
+html[data-role="student"] .sidebar .nav-item{color:#504d72;font-size:14px;font-weight:600}
+html[data-role="student"] .sidebar .nav-item.active{color:#6332bd;background:#eee8ff}
+html[data-role="student"] .sidebar .nav-item .poster-source-icon{width:18px;height:18px}
+html[data-role="student"] .topbar{color:#302078;border-bottom-color:#e5e2f1}
+html[data-role="student"] .topbar-link{color:#514d73;font-size:13px;font-weight:650}
+html[data-role="student"] .top-notice .poster-source-icon{width:19px;height:19px}
+html[data-role="student"] .mp-greeting h1{color:#17144f;font-size:clamp(27px,1.65vw,32px);font-weight:800;letter-spacing:-.55px}
+html[data-role="student"] .mp-greeting p{color:#625f7d;font-size:14px;line-height:1.55}
+html[data-role="student"] .mp-poster-home .mp-feature-copy strong{color:#292366;font-size:clamp(15px,.92vw,18px);font-weight:750}
+html[data-role="student"] .mp-poster-home .mp-feature-copy small{color:#625f7e;font-size:clamp(11px,.68vw,13px);line-height:1.4}
+html[data-role="student"] .mp-poster-home .mp-feature-icon{background:transparent;color:transparent}
+html[data-role="student"] .mp-poster-home .mp-feature-icon .poster-source-icon{width:48px;height:48px;border-radius:11px;object-fit:contain}
+html[data-role="student"] .mp-poster-stats{align-items:stretch}
+html[data-role="student"] .mp-poster-stat{width:100%;height:82px;min-height:82px;border-color:#e4e2ef;background:#fff}
+html[data-role="student"] .mp-poster-stat>.poster-stat-source{width:44px;height:44px;object-fit:contain;border-radius:12px}
+html[data-role="student"] .mp-poster-stat span{color:#77758e;font-size:13px}
+html[data-role="student"] .mp-poster-stat strong{color:#252260;font-size:27px;font-weight:800}
+html[data-role="student"] .mp-poster-stat strong small{color:#77758e;font-size:13px}
+html[data-role="student"] .page-heading h1,html[data-role="student"] .mp-section-heading h2,html[data-role="student"] .mp-dashboard-panel h2,html[data-role="student"] .panel-heading h2{color:#292466;font-weight:750}
+html[data-role="student"] .page-heading h1{font-size:clamp(26px,1.7vw,32px)}
+html[data-role="student"] .page-heading .subtitle,html[data-role="student"] .mp-analytics-note,html[data-role="student"] .mp-dashboard-panel p{color:#696783;font-size:14px;line-height:1.55}
+html[data-role="student"] .field-label{color:#4f4b70;font-size:13px;font-weight:650}
+html[data-role="student"] input,html[data-role="student"] select,html[data-role="student"] textarea{color:#353167;font-family:inherit}
+html[data-role="student"] button.primary,html[data-role="student"] .primary{background:#7040d5!important;border-color:#5f31c3!important;color:#fff!important}
+html[data-role="student"] button.text-button,.mp-poster-home .mp-poster-stats-head .text-button{color:#5a34ae}
+html[data-role="student"] .mp-poster-bank-bar .search-field{border-color:#dedbea;background:#fff}
+html[data-role="student"] .mp-poster-bank-bar input{color:#353167;font-size:15px}
+html[data-role="student"] .mp-poster-bank-chip.active{background:#7040d5;border-color:#7040d5;color:#fff}
+html[data-role="student"] .mp-poster-tabs button{color:#5f5c7c;font-size:14px}
+html[data-role="student"] .mp-poster-tabs button.active{background:#7040d5;border-color:#7040d5;color:#fff}
+html[data-role="student"] .mp-poster-table th{color:#5e5b7b;background:#f7f5fc}
+html[data-role="student"] .mp-poster-table td{color:#3c396c}
+html[data-role="student"] .mp-poster-recommend h2{color:#6035b2}
+html[data-role="student"] .mp-poster-recommend p{color:#625f7d}
+html[data-role="student"] .mp-poster-mastery{color:#4d4971}
+html[data-role="student"] .mp-poster-mastery i:before{background:#7541d5}
+@media(min-width:1000px){
+  .mp-poster-home .mp-feature-copy small{font-size:13px}
+  .mp-poster-home .mp-feature-copy strong{font-size:17px}
+}
+/* Typography and icon sizing normalized to the supplied reference poster. */
+html[data-role="student"] body,html[data-role="student"] button,html[data-role="student"] input,html[data-role="student"] select,html[data-role="student"] textarea{font-family:"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif}
+html[data-role="student"] .poster-source-icon{object-fit:contain;vertical-align:middle}
+html[data-role="student"] .sidebar .nav-item .poster-source-icon{width:18px;height:18px}
+html[data-role="student"] .top-notice .poster-source-icon{width:19px;height:19px}
+html[data-role="student"] .poster-icon-arrow,html[data-role="student"] .poster-icon-chevron,html[data-role="student"] .poster-icon-back{width:16px;height:16px}
+html[data-role="student"] .mp-feature-arrow .poster-source-icon{width:16px;height:16px}
+html[data-role="student"] .mp-poster-home .mp-stat-icon .poster-source-icon{width:38px;height:38px}
+html[data-role="student"] .mp-poster-home .mp-poster-stat span{font-size:13px;color:#706d89;font-weight:600}
+html[data-role="student"] .mp-poster-home .mp-poster-stat strong{font-size:27px;color:#24205e;font-weight:800}
+html[data-role="student"] .mp-poster-home .mp-poster-stat strong small{font-size:13px;color:#77758e}
+html[data-role="student"] .mp-poster-home .mp-section-heading h2,html[data-role="student"] .mp-poster-growth .mp-section-heading h2{font-size:20px;color:#292366;font-weight:750}
+html[data-role="student"] .mp-poster-home .mp-kicker,html[data-role="student"] .mp-poster-growth .mp-kicker{font-size:10px;color:#777297;font-weight:750;letter-spacing:.1em}
+html[data-role="student"] .mp-poster-home .mp-topic-row strong,html[data-role="student"] .mp-poster-home .mp-topic-row span{font-size:13px;color:#514d73}
+html[data-role="student"] .mp-poster-home .mp-ring small{font-size:11px;color:#77758e}
+html[data-role="student"] .mp-poster-home .mp-empty-note,html[data-role="student"] .mp-poster-home .mp-challenge-note,html[data-role="student"] .mp-poster-home .mp-task-note{font-size:12px;color:#77758e}
+html[data-role="student"] .mp-poster-bank-section .mp-poster-bank-chip{font-size:13px;font-weight:650}
+html[data-role="student"] .mp-poster-bank-section .mp-poster-bank-copy strong{font-size:15px;color:#2b2767}
+html[data-role="student"] .mp-poster-bank-section .mp-poster-bank-copy small{font-size:12px;color:#77758f}
+html[data-role="student"] .mp-poster-mistakes-layout .mp-poster-table th{font-size:13px;color:#696582}
+html[data-role="student"] .mp-poster-mistakes-layout .mp-poster-table td{font-size:14px;color:#3e3b69}
+html[data-role="student"] .mp-poster-recommend h2{font-size:18px;color:#5c35b5}
+html[data-role="student"] .mp-poster-recommend p{font-size:14px;color:#64617f}
+html[data-role="student"] .mp-poster-growth .growth-panel h2{font-size:18px;color:#302078}
+html[data-role="student"] .mp-poster-growth .growth-panel p,html[data-role="student"] .mp-poster-growth .knowledge-row{font-size:14px;color:#5a5778}
+html[data-role="student"] .mp-poster-growth .mp-chart-empty{font-size:14px;color:#6f6d88}
+html[data-role="student"] .mp-poster-growth .mp-radar-label{fill:#706b89;font-size:11px}
+html[data-role="student"] .mp-poster-growth .mp-trend-tick,html[data-role="student"] .mp-poster-growth .mp-trend-label{fill:#706b89;font-size:10px}
+html[data-role="student"] .mp-poster-growth .progress-fill{background:#7843dd}
+html[data-role="student"] .mp-poster-growth .growth-panel{border-color:#e7e3f0;background:#fff}
+html[data-role="student"] .mp-poster-growth .mp-next-step{background:#f4efff;border-color:#e1d6f3}
+html[data-role="student"] .mp-poster-growth .mp-contest-cta{background:#f5f2fc;border-color:#e4dff0}
+html[data-role="student"] .mp-poster-result .result-step,html[data-role="student"] .mp-poster-result .result-step strong{color:#2f2b68}
+html[data-role="student"] .mp-poster-result .result-title{color:#149968}
+html[data-role="student"] .mp-poster-result .learning-advice .advice-heading{color:#6738bd}
+html[data-role="student"] .mp-answer-page .question-body,html[data-role="student"] .mp-answer-page .practice-question h2{color:#25215f}
+html[data-role="student"] .mp-answer-page .question-meta,html[data-role="student"] .mp-answer-page .field-hint{color:#73718b}
+html[data-role="student"] .page-heading h1{font-size:clamp(25px,1.7vw,31px);color:#282267;font-weight:800}
+html[data-role="student"] .page-heading .subtitle{font-size:14px;color:#696682;line-height:1.55}
+html[data-role="student"] button.primary,html[data-role="student"] .primary{background:#713fe0!important;border-color:#6232c9!important;color:#fff!important}
+html[data-role="student"] .secondary{color:#514b75;border-color:#ded9ed;background:#fff}
+html[data-role="student"] .text-button{color:#5b35b4}
+html[data-role="student"] .contest-heading-actions .small-text{font-size:12px;color:#77748d}
+html[data-role="student"] .contest-heading-actions button{font-size:13px}
+@media(max-width:740px){
+  html[data-role="student"] .sidebar .nav-item{font-size:14px}
+  html[data-role="student"] .mp-poster-home .mp-stat-icon .poster-source-icon{width:34px;height:34px}
+  html[data-role="student"] .mp-poster-home .mp-poster-stat span{font-size:11px}
+  html[data-role="student"] .mp-poster-home .mp-poster-stat strong{font-size:23px}
+  html[data-role="student"] .mp-poster-home .mp-feature-copy strong{font-size:15px}
+  html[data-role="student"] .mp-poster-home .mp-feature-copy small{font-size:11px}
+  html[data-role="student"] .mp-poster-bank-section .mp-poster-bank-copy strong{font-size:13px}
+  html[data-role="student"] .mp-poster-bank-section .mp-poster-bank-copy small{font-size:11px}
+}
+html[data-role="student"] .page-heading{border-color:#e5def2;background:linear-gradient(105deg,#f2edfc 0%,#fbfaff 100%);box-shadow:0 3px 12px rgba(74,55,124,.06)}
+html[data-role="student"] .panel,html[data-role="student"] .mp-dashboard-panel{border-color:#e6e3f0;background:#fff;box-shadow:0 3px 12px rgba(72,59,115,.045)}
+html[data-role="student"] .panel-heading h2,html[data-role="student"] .section-head h2{color:#2b2767;font-size:18px;font-weight:750}
+html[data-role="student"] .panel-sub,html[data-role="student"] .small-text,html[data-role="student"] .field-hint{color:#77758f}
+html[data-role="student"] .field-label,html[data-role="student"] label{color:#565372}
+html[data-role="student"] .search-field,html[data-role="student"] input,html[data-role="student"] select,html[data-role="student"] textarea{border-color:#e2deee;background-color:#fff;color:#353167}
+html[data-role="student"] input::placeholder,html[data-role="student"] textarea::placeholder{color:#89879e}
+html[data-role="student"] .badge,html[data-role="student"] .topic-tab{color:#504c74;border-color:#e5e0f0}
+html[data-role="student"] .badge.l1{background:#efeaff;color:#6738bd}
+html[data-role="student"] .badge.l2{background:#fff1dd;color:#b77918}
+html[data-role="student"] .badge.l3{background:#ffebef;color:#bf4c72}
+html[data-role="student"] .contest-row strong,html[data-role="student"] .record-main strong{color:#292466}
+html[data-role="student"] .contest-row p,html[data-role="student"] .contest-facts,html[data-role="student"] .record-main p{color:#5f5c7a}
+html[data-role="student"] .contest-heading-actions .small-text{color:#77758f}
+html[data-role="student"] .mp-analytics-card .small-text,html[data-role="student"] .growth-panel>p{color:#77758f}
+html[data-role="student"] .mp-poster-home .mp-stat-icon .poster-source-icon{width:38px;height:38px}
+html[data-role="student"] .mp-poster-home .mp-week-chart .mp-week-day span{color:#706e88}
+html[data-role="student"] .mp-poster-home .mp-board-own,html[data-role="student"] .mp-poster-home .mp-board-own small{color:#403b70}
+@media(min-width:1000px){
+  html[data-role="student"] .sidebar .nav-item{font-size:14px}
+  html[data-role="student"] .mp-poster-home .mp-feature-copy strong{font-size:17px}
+  html[data-role="student"] .mp-poster-home .mp-feature-copy small{font-size:13px}
+  html[data-role="student"] .mp-poster-home .mp-greeting h1{font-size:32px}
 }
 /* End of reference-matched layouts. */
