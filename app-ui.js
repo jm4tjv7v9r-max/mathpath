@@ -76,12 +76,12 @@ function shell(){// 「新手上路」放最後——那是第一次來看的，
   const TEACHER_NAV=[
     {id:'home',label:'首頁',iconId:'growth'},
     {key:'homework',label:'作業成績',iconId:'homework',
-     children:[['homework','作業成績','list'],['scores','成績總表','papers']]},
+     children:[['homework','作業列表','list'],['scores','成績總表','papers']]},
     // 獨立入口：按下去直接開「佈置作業」視窗，不必先進作業頁再找按鈕。
     {id:'assign',label:'佈置作業',iconId:'import'},
     {id:'coins',label:'金幣',iconId:'coin'},
     {key:'review',label:'批閱',iconId:'edit',
-     children:[['mistakes','作業批閱'],['paper','紙本批閱'],['paperbatch','全班紙本批閱']]},
+     children:[['mistakes','作答批閱'],['paper','紙本批改'],['paperbatch','全班批改']]},
     {key:'bank',label:'題庫與入題',iconId:'bank',
      children:[['bank','題庫','list'],['import','試卷拆題入庫'],['newq','新增題目']]},
     {key:'classroom',label:'課堂應用',iconId:'board',

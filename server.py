@@ -159,7 +159,8 @@ def query_allowed(path, query):
                 '/mathpath-student-bg-01.webp', '/mathpath-student-bg-02.webp',
                 '/mathpath-student-bg-03.webp', '/mathpath-student-bg-04.webp',
                 '/mathpath-student-bg-05.webp', '/mathpath-student-bg-06.webp',
-                '/mathpath-teacher-bg.webp'):
+                '/mathpath-teacher-bg.webp', '/mathpath-teacher-bg-02.webp',
+                '/mathpath-teacher-bg-03.webp', '/mathpath-teacher-bg-04.webp'):
         return True
     return not query or path in QUERY_PATHS or bool(
         re.fullmatch(r'/api/paper-grades/drafts/[1-9]\d{0,17}/pages', path)
@@ -12337,7 +12338,10 @@ class Handler(BaseHTTPRequestHandler):
                       '/mathpath-student-bg-04.webp': ('mathpath-student-bg-04.webp', 'image/webp'),
                       '/mathpath-student-bg-05.webp': ('mathpath-student-bg-05.webp', 'image/webp'),
                       '/mathpath-student-bg-06.webp': ('mathpath-student-bg-06.webp', 'image/webp'),
-                      '/mathpath-teacher-bg.webp': ('mathpath-teacher-bg.webp', 'image/webp')}
+                      '/mathpath-teacher-bg.webp': ('mathpath-teacher-bg.webp', 'image/webp'),
+                      '/mathpath-teacher-bg-02.webp': ('mathpath-teacher-bg-02.webp', 'image/webp'),
+                      '/mathpath-teacher-bg-03.webp': ('mathpath-teacher-bg-03.webp', 'image/webp'),
+                      '/mathpath-teacher-bg-04.webp': ('mathpath-teacher-bg-04.webp', 'image/webp')}
             # 前端第三方資源（KaTeX 數學排版）：只放行 vendor/ 底下的已知副檔名，
             # 並確保解析後仍在 vendor 目錄內，不公開原始碼或資料目錄。
             if self.command == 'GET' and path.startswith('/vendor/'):

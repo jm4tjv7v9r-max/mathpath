@@ -66,7 +66,19 @@ function bookmarkKey(){return `mathpath_bookmarks_${S.user?.id || 'guest'}`;}
 function loadBookmarks(){try{bookmarks=new Set(JSON.parse(localStorage.getItem(bookmarkKey()) || '[]'));}catch{bookmarks=new Set();}}
 function saveBookmarks(){try{localStorage.setItem(bookmarkKey(),JSON.stringify([...bookmarks]));}catch{toast('瀏覽器未允許儲存收藏設定。');}}
 const FONT_SCALES=[['normal','標準'],['large','大'],['xlarge','特大']];
-function fontScale(){try{const v=localStorage.getItem('mathpath_font_scale');return FONT_SCALES.some(([id])=>id===v)?v:'normal';}catch{return 'normal';}}
+const DEFAULT_FONT_SCALE='large';
+const FONT_SCALE_MIGRATION_KEY='mathpath_font_scale_v2';
+function fontScale(){
+  try{
+    if(!localStorage.getItem(FONT_SCALE_MIGRATION_KEY)){
+      localStorage.setItem(FONT_SCALE_MIGRATION_KEY,'1');
+      localStorage.setItem('mathpath_font_scale',DEFAULT_FONT_SCALE);
+      return DEFAULT_FONT_SCALE;
+    }
+    const v=localStorage.getItem('mathpath_font_scale');
+    return FONT_SCALES.some(([id])=>id===v)?v:DEFAULT_FONT_SCALE;
+  }catch{return DEFAULT_FONT_SCALE;}
+}
 function applyFontScale(v){if(!FONT_SCALES.some(([id])=>id===v))v='normal';if(v==='normal')delete document.documentElement.dataset.fs;else document.documentElement.dataset.fs=v;try{localStorage.setItem('mathpath_font_scale',v);}catch{}}
 function fontScaleControl(){const cur=fontScale();return `<div class="font-scale" role="group" aria-label="字體大小">${icon('text')}<span>字體</span>${FONT_SCALES.map(([id,label])=>`<button type="button" data-font-scale="${id}" class="${cur===id?'active':''}" aria-pressed="${cur===id}" title="字體${label}">${label}</button>`).join('')}</div><p class="font-scale-note">免登入即可調整，只影響這台裝置。</p>`;}
 applyFontScale(fontScale());
@@ -3598,15 +3610,25 @@ const MP_STUDENT_BACKGROUNDS=[
   '/mathpath-student-bg-03.webp?v=20261208b','/mathpath-student-bg-04.webp?v=20261208b',
   '/mathpath-student-bg-05.webp?v=20261208b','/mathpath-student-bg-06.webp?v=20261208b'
 ];
-function chooseStudentDashboardBackground(){
-  let last='';try{last=sessionStorage.getItem('mathpath_student_dashboard_bg')||'';}catch{}
-  // 首次進入固定用「女生與貓」的構圖，與參考圖一致；之後每次造訪再從其餘五張輪換。
-  if(!last)return MP_STUDENT_BACKGROUNDS[2];
-  const pool=MP_STUDENT_BACKGROUNDS.filter(path=>path!==last),choices=pool.length?pool:MP_STUDENT_BACKGROUNDS;
+const MP_TEACHER_BACKGROUNDS=[
+  '/mathpath-teacher-bg.webp?v=20261208b','/mathpath-teacher-bg-02.webp?v=20261209',
+  '/mathpath-teacher-bg-03.webp?v=20261209','/mathpath-teacher-bg-04.webp?v=20261209'
+];
+function chooseRotatingBackground(key,pool){
+  let last='';try{last=sessionStorage.getItem(key)||'';}catch{}
+  const current=pool.includes(last)?last:'';
+  const choices=pool.filter(path=>path!==current);
   const selected=choices[Math.floor(Math.random()*choices.length)];
-  try{sessionStorage.setItem('mathpath_student_dashboard_bg',selected);}catch{}
+  try{sessionStorage.setItem(key,selected);}catch{}
   return selected;
 }
+function chooseStudentDashboardBackground(){
+  // 首次進入固定用「女生與貓」的構圖，與參考圖一致；之後每次造訪再從其餘五張輪換。
+  let last='';try{last=sessionStorage.getItem('mathpath_student_dashboard_bg')||'';}catch{}
+  if(!last){try{sessionStorage.setItem('mathpath_student_dashboard_bg',MP_STUDENT_BACKGROUNDS[2]);}catch{}return MP_STUDENT_BACKGROUNDS[2];}
+  return chooseRotatingBackground('mathpath_student_dashboard_bg',MP_STUDENT_BACKGROUNDS);
+}
+function chooseTeacherDashboardBackground(){return chooseRotatingBackground('mathpath_teacher_dashboard_bg',MP_TEACHER_BACKGROUNDS);}
 async function dashboardPage(){
   beginView();page='home';assignmentContext=null;mockContext=null;currentQuestion=null;stopQuizClock();shell();
   const guest=!S.user,teacher=S.user?.role==='teacher';
@@ -3632,7 +3654,7 @@ async function dashboardPage(){
   }
   const notice=$('#notification-btn');
   if(notice){const count=teacher?Number(S.pendingReviews||0):assignments.filter(a=>a.myStatus!=='submitted').length;notice.dataset.page=teacher?'mistakes':'homework';notice.innerHTML=icon('bell')+(count?`<span class="mp-notice-count">${count}</span>`:'');notice.setAttribute('aria-label',count?`有 ${count} 項待跟進`:'查看作業與通知');}
-  const heroImage=teacher?'/mathpath-teacher-bg.webp?v=20261208b':chooseStudentDashboardBackground();
+  const heroImage=teacher?chooseTeacherDashboardBackground():chooseStudentDashboardBackground();
   const displayName=guest?'訪客':esc(S.user?.name||'同學');
   const featureList=teacher?[
     ['assign','佈置作業','選題 · 選班 · 設定期限','import'],['mistakes','作答批閱','查看學生解題與待批項目','edit'],
@@ -3703,7 +3725,7 @@ async function dashboardPage(){
     [icon('coin'),'我的金幣',Number(coins.total||0),'枚',guest?'登入後累積':coinsToday?`+${coinsToday} 今日`:'持續努力累積','tone-amber'],
     [icon('trophy'),'我的排名',ownRank?`第 ${ownRank.rank} 名`:'—','',guest?'登入後查看':ownRank?'本月年級排行':'尚未上榜','tone-rose']
   ];
-  const statHtml=metrics.map(([ic,label,value,unit,note,tone])=>`<article class="mp-stat-card ${tone}"><span class="mp-stat-icon">${ic}</span><div class="mp-stat-copy"><span>${label}</span><strong>${value}${unit?`<small>${unit}</small>`:''}</strong><em>${esc(note)}</em></div></article>`).join('');
+  const statHtml=guest?'':metrics.map(([ic,label,value,unit,note,tone])=>`<article class="mp-stat-card ${tone}"><span class="mp-stat-icon">${ic}</span><div class="mp-stat-copy"><span>${label}</span><strong>${value}${unit?`<small>${unit}</small>`:''}</strong><em>${esc(note)}</em></div></article>`).join('');
   const challengeTitle=teacher?'教學跟進':'本週挑戰';
   const challengeBody=teacher?`<div class="mp-challenge-score"><strong>${Number(S.pendingReviews||0)}</strong><span>題待批閱</span></div><p>完成批閱後，學生即可查看教師回饋。</p><button class="primary" data-page="mistakes">前往批閱 ${icon('arrow')}</button>`:`<div class="mp-challenge-card"><span class="mp-challenge-badge">${icon('trophy')}</span><div><strong>數學競賽模擬試題</strong><small>${challengeCount?`${challengeCount} 題 · 限時 ${challengeMinutes} 分鐘`:'登入後開始挑戰'}</small></div></div><p class="mp-challenge-note">完成後即時計分，並提供學習建議。</p>${guest?`<button class="primary" data-action="login">登入開始挑戰 ${icon('arrow')}</button>`:`<button class="primary" data-page="mock">開始挑戰 ${icon('arrow')}</button>`}`;
   const classesHtml=classes.length?classes.slice(0,2).map(c=>`<div class="mp-class-row"><span>${icon('classroom')}<strong>${esc(c.name)}</strong></span><small>${Number(c.studentCount||0)} 位學生</small></div>`).join(''):`<div class="mp-empty-note">建立班級後，這裡會顯示教學班級。</div>`;
@@ -3712,8 +3734,8 @@ async function dashboardPage(){
   const weekHours=(weekMinutes/60).toFixed(1);
   $('#main').innerHTML=`<div class="mp-dashboard fade-in">
     <section class="mp-primary-area" aria-label="${teacher?'教學工作台':'學習工作台'}">
-      <div class="mp-primary-art" role="img" aria-label="${teacher?'教師在課堂中指導數學的插畫':'培華中學風格校服學生與寵物的數學學習插畫'}" style="--mp-home-bg:url('${heroImage}')"><span class="mp-art-cheer">加油！</span></div>
-      <div class="mp-topline"><div class="mp-greeting"><span class="mp-greeting-avatar${teacher?' is-teacher':''}" style="--mp-avatar-bg:url('${heroImage}')"><i>${teacher?'師':guest?'訪':'你'}</i>${teacher||guest?'':'<b>lv.2</b>'}</span><div><h1>${esc(greeting)}</h1><p>${teacher?'掌握作業、批閱與班級進度，帶領學生穩步前進。':guest?'訪客預覽 · 登入後開始記錄你的學習。':'歡迎回來，繼續你的數學之旅！'}</p>${guest?'<button class="primary mp-guest-login" data-action="login">登入開始使用 '+icon('arrow')+'</button>':''}</div></div><section class="mp-stat-row" aria-label="${teacher?'教學概覽':'學習概覽'}">${statHtml}</section></div>
+      <div class="mp-primary-art" role="img" aria-label="${teacher?'教師與校園寵物主題的數學插畫':'培華中學風格校服學生與寵物的數學學習插畫'}" style="--mp-home-bg:url('${heroImage}')"><span class="mp-art-cheer">加油！</span></div>
+      <div class="mp-topline"><div class="mp-greeting"><span class="mp-greeting-avatar${teacher?' is-teacher':''}" style="--mp-avatar-bg:url('${teacher?'/mathpath-teacher-bg.webp?v=20261208b':heroImage}')"><i>${teacher?'師':guest?'訪':'你'}</i>${teacher||guest?'':'<b>lv.2</b>'}</span><div><h1>${esc(greeting)}</h1><p>${teacher?'掌握作業、批閱與班級進度，帶領學生穩步前進。':guest?'訪客預覽 · 登入後開始記錄你的學習。':'歡迎回來，繼續你的數學之旅！'}</p>${guest?'<button class="primary mp-guest-login" data-action="login">登入開始使用 '+icon('arrow')+'</button>':''}</div></div>${guest?'':`<section class="mp-stat-row" aria-label="${teacher?'教學概覽':'學習概覽'}">${statHtml}</section>`}</div>
       <div class="mp-feature-grid">${featureList.map(([id,title,desc,ic],i)=>`<button class="mp-feature-card tone-${i%6}" data-page="${id}"><span class="mp-feature-icon">${icon(ic)}</span><span class="mp-feature-copy"><strong>${title}</strong><small>${desc}</small></span><span class="mp-feature-arrow">${icon('arrow')}</span></button>`).join('')}</div>
     </section>
     <section class="mp-middle-grid"><article class="mp-dashboard-panel mp-progress-panel"><div class="mp-section-heading"><div><span class="mp-kicker">LEARNING PROGRESS</span><h2>${teacher?'批閱概況':'學習進度'}</h2></div><button class="text-button" data-page="${teacher?'mistakes':'growth'}">查看詳情 ${icon('arrow')}</button></div>${progressContent}</article>
