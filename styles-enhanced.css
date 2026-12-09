@@ -2014,4 +2014,15 @@ body[data-page="home"] .sidebar .nav-item .count{display:none}
   .mp-class-row small{font-size:10px}
   .app-footer{height:28px;font-size:10px;padding:4px 16px}
 }
+/* Guest CTA used to inherit the large global primary-button size and push the
+   greeting past the hero row. Show it only on wide screens, aligned with the
+   subtitle; narrower screens keep the reference layout and use the account menu. */
+button.primary.mp-guest-login{display:none}
+@media(min-width:1400px){
+  .mp-greeting>div{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px}
+  .mp-greeting h1{grid-column:1/-1;grid-row:1}
+  .mp-greeting p{grid-column:1;grid-row:2;min-width:0}
+  button.primary.mp-guest-login{display:inline-flex!important;grid-column:2;grid-row:2;min-height:24px;height:24px;margin-top:0;padding:4px 9px;border-radius:8px;font-size:11px;line-height:1;box-shadow:none;white-space:nowrap}
+  button.primary.mp-guest-login .icon{width:12px;height:12px}
+}
 /* End of reference-matched layouts. */
