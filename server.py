@@ -155,7 +155,11 @@ def query_allowed(path, query):
     if path in ('/app.js', '/app-core.js', '/app-data.js', '/app-ui.js', '/app-classroom.js',
                 '/app-papers.js', '/app-scoregrid.js', '/app-admin.js',
                 '/app-coins.js', '/app-layout.js', '/app-pdf.js', '/app-plot.js',
-                '/styles.css', '/styles-enhanced.css'):
+                '/styles.css', '/styles-enhanced.css', '/mathpath-dashboard-hero.webp',
+                '/mathpath-student-bg-01.webp', '/mathpath-student-bg-02.webp',
+                '/mathpath-student-bg-03.webp', '/mathpath-student-bg-04.webp',
+                '/mathpath-student-bg-05.webp', '/mathpath-student-bg-06.webp',
+                '/mathpath-teacher-bg.webp'):
         return True
     return not query or path in QUERY_PATHS or bool(
         re.fullmatch(r'/api/paper-grades/drafts/[1-9]\d{0,17}/pages', path)
@@ -12325,7 +12329,15 @@ class Handler(BaseHTTPRequestHandler):
                       '/sw.js': ('sw.js', 'text/javascript; charset=utf-8'),
                       '/app-pdf.js': ('app-pdf.js', 'text/javascript; charset=utf-8'),
                       '/styles.css': ('styles.css', 'text/css; charset=utf-8'),
-                      '/styles-enhanced.css': ('styles-enhanced.css', 'text/css; charset=utf-8')}
+                      '/styles-enhanced.css': ('styles-enhanced.css', 'text/css; charset=utf-8'),
+                      '/mathpath-dashboard-hero.webp': ('mathpath-dashboard-hero.webp', 'image/webp'),
+                      '/mathpath-student-bg-01.webp': ('mathpath-student-bg-01.webp', 'image/webp'),
+                      '/mathpath-student-bg-02.webp': ('mathpath-student-bg-02.webp', 'image/webp'),
+                      '/mathpath-student-bg-03.webp': ('mathpath-student-bg-03.webp', 'image/webp'),
+                      '/mathpath-student-bg-04.webp': ('mathpath-student-bg-04.webp', 'image/webp'),
+                      '/mathpath-student-bg-05.webp': ('mathpath-student-bg-05.webp', 'image/webp'),
+                      '/mathpath-student-bg-06.webp': ('mathpath-student-bg-06.webp', 'image/webp'),
+                      '/mathpath-teacher-bg.webp': ('mathpath-teacher-bg.webp', 'image/webp')}
             # 前端第三方資源（KaTeX 數學排版）：只放行 vendor/ 底下的已知副檔名，
             # 並確保解析後仍在 vendor 目錄內，不公開原始碼或資料目錄。
             if self.command == 'GET' and path.startswith('/vendor/'):
@@ -12386,8 +12398,16 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser(description='MathPath 本地數學題庫後端')
-    parser.add_argument('--host', default='127.0.0.1', help='監聽位址，預設僅本機；內網使用明確的內網 IP')
-    parser.add_argument('--port', type=int, default=8765)
+    # 部署平台會注入 PORT；此時需監聽該埠並綁定所有 IPv4 介面。
+    # 本機啟動仍維持只監聽 localhost，避免意外暴露服務。
+    port_env = os.environ.get('PORT', '').strip()
+    try:
+        default_port = int(port_env) if port_env else 8765
+    except ValueError:
+        parser.error('環境變數 PORT 必須是 1 至 65535 的整數。')
+    default_host = '0.0.0.0' if port_env else '127.0.0.1'
+    parser.add_argument('--host', default=default_host, help='監聽位址，預設僅本機；部署時使用 0.0.0.0')
+    parser.add_argument('--port', type=int, default=default_port)
     parser.add_argument('--data-dir', type=Path, default=ROOT / 'data', help='SQLite 持久化目录')
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:

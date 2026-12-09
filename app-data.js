@@ -52,7 +52,12 @@ const paths = {
  text:'<path d="M4 20 10 4h4l6 16M7 14h10"/>',
  calculator:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 7h7M8.5 11h1M12 11h1M15.5 11h1M8.5 15h1M12 15h1M15.5 15h1"/>',
  edit:'<path d="M4 20h4L19 9a2.12 2.12 0 0 0-3-3L5 17Z"/><path d="M14.5 6.5 17.5 9.5"/>',
- coin:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/>'
+ coin:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/>',
+ home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+ classroom:'<path d="M3 4h18v13H3zM8 21h8m-4-4v4M7 9h10M7 12h6"/>',
+ mock:'<path d="M8 3h8l1.5 4H6.5zM6 7h12l3 14H3z"/><path d="m9 14 2 2 4-4"/>',
+ bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>',
+ trophy:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v2a4 4 0 0 0 4 4M17 6h3v2a4 4 0 0 1-4 4"/>'
 };
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.bank}</svg>`;
 const topicTree = {
