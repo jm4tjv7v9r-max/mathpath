@@ -2025,4 +2025,22 @@ button.primary.mp-guest-login{display:none}
   button.primary.mp-guest-login{display:inline-flex!important;grid-column:2;grid-row:2;min-height:24px;height:24px;margin-top:0;padding:4px 9px;border-radius:8px;font-size:11px;line-height:1;box-shadow:none;white-space:nowrap}
   button.primary.mp-guest-login .icon{width:12px;height:12px}
 }
+/* Readability pass for the dashboard panel text circled by the user. */
+@media(min-width:1200px){
+  .mp-topic-check{width:17px;height:17px;flex-basis:17px}
+  .mp-topic-check .icon{width:11px;height:11px}
+  .mp-topic-row,.mp-topic-row strong{font-size:15px;line-height:1.4}
+  .mp-topic-row>span:last-child{font-size:14px;font-weight:700}
+  .mp-challenge-card{padding:14px 13px;gap:12px}
+  .mp-challenge-badge{flex-basis:44px;width:44px;height:44px}
+  .mp-challenge-badge .icon{width:24px;height:24px}
+  .mp-challenge-card strong{font-size:16px}
+  .mp-challenge-card small{font-size:13px}
+  .mp-challenge-note{font-size:13px!important}
+  button.primary.mp-challenge-panel-action,.mp-challenge-panel>button.primary{min-height:38px;padding:8px 14px;font-size:14px}
+  .mp-task-row{grid-template-columns:9px minmax(0,1fr) auto;gap:10px;padding:11px 0}
+  .mp-task-main strong{font-size:15px;line-height:1.35}
+  .mp-task-main small{font-size:12.5px;line-height:1.4}
+  button.primary.mp-task-enter{min-height:32px;padding:6px 12px;font-size:13px}
+}
 /* End of reference-matched layouts. */
