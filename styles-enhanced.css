@@ -1406,13 +1406,13 @@ html[data-theme="night"] .mp-growth-page .growth-panel:last-child{border-color:#
 
 /* ── Reference-matched dashboard, shared shell, and role artwork ── */
 @media(min-width:741px){
-  .sidebar{width:clamp(136px,12.5vw,226px);padding:17px 9px 12px}
-  .app-shell{margin-left:clamp(136px,12.5vw,226px)}
-  .brand{gap:7px;padding:0 2px;margin:0 0 14px;font-size:clamp(15px,1.35vw,20px);letter-spacing:-.35px}
+  .sidebar{width:clamp(204px,15.5vw,236px);padding:17px 14px 12px;overflow-x:hidden}
+  .app-shell{margin-left:clamp(204px,15.5vw,236px)}
+  .brand{gap:10px;padding:0 2px;margin:0 0 14px;font-size:clamp(16px,1.15vw,20px);letter-spacing:-.35px;min-width:0}
   .brand-symbol{width:34px;height:35px;padding-left:5px;border-radius:10px 10px 10px 3px;font-size:22px}
   .brand-symbol span{right:3px;top:3px;font-size:15px}
   .brand small{margin-top:2px;font-size:10px;letter-spacing:.8px;white-space:nowrap}
-  .brand>span:last-child{white-space:nowrap}
+  .brand>span:last-child{white-space:nowrap;min-width:0;overflow:hidden}
   .sidebar .nav-item{min-height:34px;gap:8px;padding:8px 8px;margin-bottom:3px;border-radius:11px;font-size:12px;line-height:1.2}
   .sidebar .nav-item>.icon{width:16px;height:16px}
   .sidebar .nav-item.child{padding:7px 6px 7px 16px;font-size:11px}
@@ -1781,7 +1781,7 @@ main{padding:8px 16px 0!important}
 .mp-dashboard{gap:10px}
 .mp-primary-area{min-height:262px;padding:12px 14px;gap:8px;border-radius:18px}
 .mp-primary-art{width:43%;background-size:100% 100%,auto 156%;background-position:center,right 42%;opacity:1}
-.mp-art-cheer{position:absolute;right:5%;top:8px;z-index:2;color:#7a4bb5;font:700 16px/1 "Bradley Hand","Segoe Print","PingFang TC",cursive;transform:rotate(-8deg);opacity:.8}
+.mp-art-cheer{position:absolute;right:4%;top:10px;z-index:2;display:inline-flex;align-items:center;gap:4px;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.86);-webkit-backdrop-filter:blur(8px) saturate(1.2);backdrop-filter:blur(8px) saturate(1.2);border:1px solid rgba(255,255,255,.75);box-shadow:0 4px 12px rgba(76,43,134,.16);color:#4c2b86;font:700 13px/1.1 "PingFang TC","Microsoft JhengHei",sans-serif;letter-spacing:.02em;transform:rotate(-4deg);opacity:1}
 .mp-topline{grid-template-columns:minmax(250px,.9fr) minmax(420px,1.6fr);min-height:74px}
 .mp-greeting{gap:12px}
 .mp-greeting-avatar{position:relative;flex:0 0 54px;width:54px;height:54px;border:4px solid #fff;background-image:var(--mp-avatar-bg);background-size:300% auto;background-position:76% 16%;box-shadow:0 4px 12px rgba(70,44,120,.14)}
@@ -2278,12 +2278,11 @@ html[data-role="student"] .mp-poster-growth.view-contest [data-student-growth-pa
 /* Reference typography and poster-cropped pictograms (background art remains unchanged). */
 html[data-role="student"] .poster-icon-back{transform:scaleX(-1)}
 html[data-role="student"] .nav-item.active .poster-source-icon{filter:brightness(0) saturate(100%) invert(25%) sepia(38%) saturate(3047%) hue-rotate(242deg) brightness(88%) contrast(94%)}
-html[data-role="student"] .brand-mark-crop{display:block;width:38px;height:38px;flex:0 0 38px;object-fit:contain;border-radius:10px}
 html[data-role="student"] .mp-greeting p{color:#625f7d;font-size:14px;line-height:1.55}
 html[data-role="student"] .mp-poster-home .mp-feature-copy strong{color:#292366;font-size:clamp(15px,.92vw,18px);font-weight:750}
 html[data-role="student"] .mp-poster-home .mp-feature-copy small{color:#625f7e;font-size:clamp(11px,.68vw,13px);line-height:1.4}
 html[data-role="student"] .mp-poster-home .mp-feature-icon{background:transparent;color:transparent}
-html[data-role="student"] .mp-poster-home .mp-feature-icon .poster-source-icon{width:48px;height:48px;border-radius:11px;object-fit:contain}
+html[data-role="student"] .mp-poster-home .mp-feature-icon .poster-source-icon{width:40px;height:40px;border-radius:11px;object-fit:contain}
 html[data-role="student"] .mp-poster-stats{align-items:stretch}
 html[data-role="student"] .mp-poster-stat{width:100%;height:82px;min-height:82px;border-color:#e4e2ef;background:#fff}
 html[data-role="student"] .mp-poster-stat>.poster-stat-source{width:44px;height:44px;object-fit:contain;border-radius:12px}
@@ -2394,9 +2393,9 @@ html[data-role="student"]{
 }
 html[data-role="student"] body{background:#f7f6fc;color:#302078;font-family:"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif}
 html[data-role="student"] main{color:#302078}
-html[data-role="student"] .brand{color:#302078;font-size:clamp(21px,1.55vw,30px);font-weight:800;letter-spacing:-.4px}
+html[data-role="student"] .brand{color:#302078;font-size:clamp(17px,1.2vw,21px);font-weight:800;letter-spacing:-.4px}
 html[data-role="student"] .brand small{color:#696681;font-size:11px;font-weight:600;letter-spacing:.55px}
-html[data-role="student"] .brand-mark-crop{display:block;width:38px;height:38px;flex:0 0 38px;object-fit:contain;border-radius:10px}
+.brand-mark-crop{display:block;width:38px;height:38px;flex:0 0 38px;object-fit:contain;border-radius:10px;background:transparent}
 html[data-role="student"] .sidebar .nav-item{color:#504d72;font-size:14px;font-weight:600}
 html[data-role="student"] .sidebar .nav-item.active{color:#6332bd;background:#eee8ff}
 html[data-role="student"] .sidebar .nav-item .poster-source-icon{width:18px;height:18px}
@@ -2408,7 +2407,7 @@ html[data-role="student"] .mp-greeting p{color:#625f7d;font-size:14px;line-heigh
 html[data-role="student"] .mp-poster-home .mp-feature-copy strong{color:#292366;font-size:clamp(15px,.92vw,18px);font-weight:750}
 html[data-role="student"] .mp-poster-home .mp-feature-copy small{color:#625f7e;font-size:clamp(11px,.68vw,13px);line-height:1.4}
 html[data-role="student"] .mp-poster-home .mp-feature-icon{background:transparent;color:transparent}
-html[data-role="student"] .mp-poster-home .mp-feature-icon .poster-source-icon{width:48px;height:48px;border-radius:11px;object-fit:contain}
+html[data-role="student"] .mp-poster-home .mp-feature-icon .poster-source-icon{width:40px;height:40px;border-radius:11px;object-fit:contain}
 html[data-role="student"] .mp-poster-stats{align-items:stretch}
 html[data-role="student"] .mp-poster-stat{width:100%;height:82px;min-height:82px;border-color:#e4e2ef;background:#fff}
 html[data-role="student"] .mp-poster-stat>.poster-stat-source{width:44px;height:44px;object-fit:contain;border-radius:12px}
@@ -2516,3 +2515,286 @@ html[data-role="student"] .mp-poster-home .mp-board-own,html[data-role="student"
   html[data-role="student"] .mp-poster-home .mp-greeting h1{font-size:32px}
 }
 /* End of reference-matched layouts. */
+
+/* 題庫分類卡沿用首頁功能卡的排版：圖示在上、文字居中、每張同高同寬。 */
+html[data-role="student"] .mp-poster-bank-grid{grid-auto-rows:minmax(104px,auto);}
+html[data-role="student"] .mp-poster-bank-card{flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:104px;padding:10px 12px;text-align:center;border-radius:13px;box-shadow:0 3px 10px rgba(64,43,103,.05);}
+html[data-role="student"] .mp-poster-bank-card:hover{box-shadow:0 6px 16px rgba(64,43,103,.1);}
+html[data-role="student"] .mp-poster-bank-symbol{flex:0 0 42px;width:42px;height:42px;border-radius:12px;object-fit:contain;}
+html[data-role="student"] .mp-poster-bank-section .mp-poster-bank-copy{text-align:center;}
+html[data-role="student"] .mp-poster-bank-section .mp-poster-bank-copy strong{font-size:17px;line-height:1.25;color:#292366;}
+html[data-role="student"] .mp-poster-bank-section .mp-poster-bank-copy small{margin-top:2px;font-size:13px;color:#625f7e;}
+@media(max-width:1080px){
+  html[data-role="student"] .mp-poster-bank-grid{grid-auto-rows:minmax(96px,auto);}
+  html[data-role="student"] .mp-poster-bank-card{min-height:96px;}
+  html[data-role="student"] .mp-poster-bank-symbol{flex:0 0 38px;width:38px;height:38px;}
+  html[data-role="student"] .mp-poster-bank-section .mp-poster-bank-copy strong{font-size:16px;}
+  html[data-role="student"] .mp-poster-bank-section .mp-poster-bank-copy small{font-size:12.5px;}
+}
+@media(max-width:740px){
+  html[data-role="student"] .mp-poster-bank-grid{grid-auto-rows:minmax(92px,auto);}
+  html[data-role="student"] .mp-poster-bank-card{min-height:92px;padding:8px 10px;}
+  html[data-role="student"] .mp-poster-bank-symbol{flex:0 0 36px;width:36px;height:36px;}
+  html[data-role="student"] .mp-poster-bank-section .mp-poster-bank-copy strong{font-size:15px;}
+  html[data-role="student"] .mp-poster-bank-section .mp-poster-bank-copy small{font-size:11.5px;}
+}
+@media(max-width:420px){
+  html[data-role="student"] .mp-poster-bank-grid{grid-auto-rows:minmax(84px,auto);}
+  html[data-role="student"] .mp-poster-bank-card{min-height:84px;}
+}
+
+/* 教師首頁沿用學生首頁的版面：統計卡移到問候語之下、功能卡圖示在上並置中。 */
+html[data-role="teacher"] .mp-poster-stat{width:100%;height:82px;min-height:82px;border-color:#e4e8f2;background:#fff}
+html[data-role="teacher"] .mp-poster-home .mp-poster-stat>i{flex:0 0 44px;width:44px;height:44px;border-radius:12px;background:#e9f0fc;color:#3a74bd}
+html[data-role="teacher"] .mp-poster-home .mp-poster-stat>i .icon{width:22px;height:22px}
+html[data-role="teacher"] .mp-poster-home .mp-poster-stat.tone-amber>i{background:#fff1d7;color:#c58212}
+html[data-role="teacher"] .mp-poster-home .mp-poster-stat.tone-blue>i{background:#e6eefc;color:#3a74bd}
+html[data-role="teacher"] .mp-poster-home .mp-poster-stat span{font-size:13px;font-weight:600;color:#5a6b86}
+html[data-role="teacher"] .mp-poster-home .mp-poster-stat strong{font-size:27px;font-weight:800;color:#1e3350}
+html[data-role="teacher"] .mp-poster-home .mp-poster-stat strong small{font-size:12px;font-weight:600;color:#6b7d96}
+html[data-role="teacher"] .mp-poster-home .mp-greeting h1{font-size:30px}
+html[data-role="teacher"] .mp-poster-home .mp-greeting p{font-size:14px}
+html[data-role="teacher"] .mp-poster-home .mp-feature-copy strong{font-size:17px}
+html[data-role="teacher"] .mp-poster-home .mp-feature-copy small{font-size:13px}
+@media(min-width:1200px){
+  html[data-role="teacher"] .mp-poster-home .mp-greeting h1{font-size:32px}
+}
+/* 教師功能卡說明較長：這個寬度區間統一加高，維持每張同尺寸（矮螢幕再由下方媒體查詢壓縮）。 */
+@media(min-width:1000px) and (max-width:1199px) and (min-height:901px){
+  html[data-role="teacher"] .mp-poster-home .mp-feature-grid{grid-auto-rows:126px;}
+  html[data-role="teacher"] .mp-poster-home .mp-feature-card{height:100%;min-height:0;}
+}
+
+/* ── P0/P2 修正：側欄品牌、帳號卡、手機頂欄、登入彈窗 ── */
+.sidebar .account{min-width:0;gap:8px}
+.sidebar .account .avatar{flex:0 0 auto}
+.sidebar .account>.icon{flex:0 0 auto}
+.sidebar .account-info{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sidebar .account-info small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:740px){
+  .topbar-left{gap:8px;min-width:0}
+  .topbar-left:after{content:"MathPath";font-size:16px;font-weight:800;color:#3b2483;letter-spacing:-.2px;white-space:nowrap}
+  .sidebar{padding-bottom:22px}
+  .sidebar .side-bottom{padding-bottom:14px}
+  .mp-primary-art{opacity:.16}
+  .mp-poster-home .mp-greeting p,html[data-role="student"] .mp-greeting p{color:#4a4763}
+}
+/* 登入彈窗：矮螢幕也要一屏看到帳密與登入按鈕 */
+@media(max-height:880px){
+  .modal{padding:18px 20px}
+  .modal .login-brand{margin-bottom:6px}
+  .modal .role-cards{margin:10px 0;gap:8px}
+  .modal .role-card{padding:10px 12px;gap:3px 10px;border-radius:12px}
+  .modal .role-card small{font-size:12px;line-height:1.35}
+  .modal h2{font-size:20px;margin:2px 0 4px}
+  .modal .modal-intro{font-size:12.5px;line-height:1.4;margin-bottom:6px}
+  .modal .form-field{margin-bottom:10px}
+}
+
+/* ── P1：下排資訊卡統一為「標題列 → 核心數據 → 底部說明」 ── */
+.mp-poster-home .mp-bottom-grid>.mp-dashboard-panel{display:flex;flex-direction:column;padding:14px 16px}
+.mp-panel-head{display:flex;width:100%;align-items:flex-start;justify-content:space-between;gap:8px}
+.mp-panel-title{flex:1 1 auto;min-width:0}
+.mp-panel-title .mp-kicker{font-size:9px;letter-spacing:.1em;color:#8b7fa8}
+.mp-panel-title h2{margin:2px 0 0;font-size:15px;line-height:1.2;font-weight:800;color:#292466}
+.mp-panel-link{display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;padding:1px 0;border:0;background:transparent;color:#5a34ae;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}
+.mp-panel-link .icon{width:13px;height:13px}
+.mp-panel-link:hover{color:#3f1f86}
+.mp-panel-body{flex:1 1 auto;display:flex;width:100%;align-items:center;gap:12px;min-height:0;margin-top:8px;overflow:hidden}
+.mp-panel-metric{display:flex;align-items:baseline;gap:5px;flex:0 0 auto}
+.mp-panel-metric strong{font-size:32px;line-height:1;font-weight:800;color:#2b2470;letter-spacing:-.5px}
+.mp-panel-metric span{font-size:12px;font-weight:600;color:#6f6c88}
+.mp-panel-note{width:100%;margin:8px 0 0;font-size:11px;line-height:1.35;color:#7a7793}
+.mp-poster-home .mp-board-panel .mp-board-own{font-size:14px;font-weight:700;color:#5b5776;line-height:1.4}
+.mp-poster-home .mp-board-panel .mp-board-own small{display:block;margin-top:2px;font-size:11px;font-weight:500;color:#7a7793}
+.mp-poster-home .mp-week-chart{flex:1 1 auto;height:auto;min-height:44px;padding-top:2px}
+.mp-poster-home .mp-week-empty{flex:1 1 auto;min-height:0;justify-content:flex-start}
+/* 快捷卡：加深「測驗與作業」圖示對比，並補齊 hover 回饋 */
+.mp-poster-home .mp-feature-card.tone-3 .mp-feature-icon{background:#ffe6bf;color:#9c5a12}
+.mp-poster-home .mp-feature-card.tone-3 .mp-feature-icon .poster-source-icon{filter:saturate(1.18) brightness(.93)}
+.mp-poster-home .mp-feature-card:hover{transform:translateY(-2px);box-shadow:0 9px 22px rgba(64,43,103,.13)}
+/* 矮螢幕（1280×800 / 1440×900 筆電）壓縮首屏，讓六張卡與頁尾同屏 */
+@media(min-width:1200px) and (max-height:960px){
+  .mp-poster-home .mp-primary-area{padding:14px 18px;gap:10px}
+  html[data-role="student"] .mp-poster-home .mp-greeting h1,
+  html[data-role="teacher"] .mp-poster-home .mp-greeting h1{font-size:26px}
+  .mp-poster-home .mp-poster-stat{height:70px;min-height:70px}
+  html[data-role="student"] .mp-poster-home .mp-poster-stat strong,
+  html[data-role="teacher"] .mp-poster-home .mp-poster-stat strong{font-size:23px}
+  .mp-poster-home .mp-feature-grid{grid-auto-rows:86px}
+  .mp-poster-home .mp-feature-card{height:100%;min-height:0}
+  .mp-poster-home .mp-feature-icon{flex-basis:34px;width:34px;height:34px}
+  .mp-poster-home .mp-feature-copy strong{font-size:15px;line-height:1.2}
+  .mp-poster-home .mp-feature-copy small{font-size:10.5px;line-height:1.2}
+  .mp-poster-home .mp-feature-card{padding-block:6px}
+  .mp-poster-home .mp-feature-card .mp-feature-copy{line-height:1.15}
+  .mp-poster-home .mp-feature-card .mp-feature-copy strong{line-height:1.12}
+  .mp-poster-home .mp-feature-card .mp-feature-copy small{line-height:15px}
+  .mp-poster-home .mp-feature-card{gap:3px}
+  .mp-poster-home .mp-feature-card .mp-feature-copy{line-height:1.12}
+  .mp-poster-home .mp-feature-card .mp-feature-copy strong{line-height:1.1}
+  .mp-poster-home .mp-feature-card .mp-feature-copy small{line-height:14px}
+  .mp-poster-home .mp-middle-grid{height:196px}
+  .mp-poster-home .mp-middle-grid>.mp-dashboard-panel{height:100%;min-height:0}
+  .mp-poster-home .mp-middle-grid>.mp-dashboard-panel{padding:12px 14px}
+  .mp-poster-home .mp-middle-grid .mp-section-heading{margin-bottom:2px}
+  .mp-poster-home .mp-middle-grid .mp-section-heading h2{font-size:15px}
+  .mp-poster-home .mp-middle-grid .mp-progress-overview{min-height:0;grid-template-columns:96px minmax(0,1fr);gap:10px}
+  .mp-poster-home .mp-middle-grid .mp-ring{width:96px;height:96px}
+  .mp-poster-home .mp-middle-grid .mp-ring strong{font-size:21px}
+  .mp-poster-home .mp-middle-grid .mp-ring small{font-size:9px}
+  .mp-poster-home .mp-middle-grid .mp-topic-row{font-size:10.5px;padding:2px 0}
+  .mp-poster-home .mp-middle-grid .mp-challenge-card{margin:3px 0 4px;padding:7px 9px;gap:8px}
+  .mp-poster-home .mp-middle-grid .mp-challenge-note{font-size:10.5px!important;margin-bottom:4px!important}
+  .mp-poster-home .mp-middle-grid .primary{min-height:28px;padding:4px 10px;font-size:11.5px}
+  .mp-poster-home .mp-middle-grid .mp-challenge-art{opacity:.45}
+  .mp-poster-home .mp-bottom-grid{height:170px}
+}
+@media(min-width:1200px) and (max-height:830px){
+  .mp-poster-home .mp-primary-area{padding:12px 16px;gap:8px}
+  html[data-role="student"] .mp-poster-home .mp-greeting h1,
+  html[data-role="teacher"] .mp-poster-home .mp-greeting h1{font-size:24px}
+  .mp-poster-home .mp-poster-stat{height:64px;min-height:64px}
+  .mp-poster-home .mp-feature-grid{grid-auto-rows:78px}
+  .mp-poster-home .mp-feature-copy small{font-size:11px}
+  .mp-poster-home .mp-middle-grid{height:178px}
+  .mp-poster-home .mp-middle-grid>.mp-dashboard-panel{height:100%;min-height:0}
+  .mp-poster-home .mp-middle-grid .mp-progress-overview{min-height:0;grid-template-columns:86px minmax(0,1fr);gap:8px}
+  .mp-poster-home .mp-middle-grid .mp-ring{width:86px;height:86px}
+  .mp-poster-home .mp-middle-grid .mp-challenge-card{margin:3px 0 4px;padding:7px 9px}
+  .mp-poster-home .mp-middle-grid .mp-challenge-note{margin-bottom:2px!important}
+  .mp-poster-home .mp-bottom-grid{height:150px}
+  .mp-panel-metric strong{font-size:26px}
+  .mp-panel-note{margin-top:6px}
+}
+/* 1000–1199：先用不裁字的尺寸；矮螢幕再逐段壓縮，讓首屏容得下六張卡 */
+@media(min-width:1000px) and (max-width:1199px){
+  .mp-poster-home .mp-poster-stat{height:88px;min-height:88px}
+  .mp-poster-home .mp-middle-grid{height:234px}
+  .mp-poster-home .mp-middle-grid>.mp-dashboard-panel{height:100%;min-height:0}
+  .mp-poster-home .mp-bottom-grid{height:152px}
+}
+@media(min-width:1000px) and (max-width:1199px) and (max-height:900px){
+  .mp-poster-home .mp-primary-area{padding:12px 16px;gap:8px}
+  .mp-poster-home .mp-poster-stat{height:auto;min-height:80px}
+  .mp-poster-home .mp-feature-grid{grid-auto-rows:88px}
+  .mp-poster-home .mp-feature-card{height:100%;min-height:0}
+  .mp-poster-home .mp-feature-copy strong,
+  html[data-role="teacher"] .mp-poster-home .mp-feature-copy strong{font-size:15px;line-height:1.25}
+  .mp-poster-home .mp-feature-copy small,
+  html[data-role="teacher"] .mp-poster-home .mp-feature-copy small{font-size:11px;line-height:1.25}
+  .mp-poster-home .mp-middle-grid{height:232px}
+  .mp-poster-home .mp-middle-grid>.mp-dashboard-panel{padding:11px 13px}
+  .mp-poster-home .mp-middle-grid .mp-challenge-card{margin:3px 0 4px;padding:7px 9px}
+  .mp-poster-home .mp-middle-grid .mp-challenge-note{margin-bottom:3px!important}
+  .mp-poster-home .mp-bottom-grid{height:146px}
+}
+@media(min-width:1000px) and (max-width:1199px) and (max-height:840px){
+  .mp-poster-home .mp-poster-stat{height:auto;min-height:72px}
+  .mp-poster-home .mp-feature-grid{grid-auto-rows:80px}
+  .mp-poster-home .mp-feature-card{gap:2px;padding:3px 8px}
+  .mp-poster-home .mp-feature-icon{flex-basis:32px;width:32px;height:32px;border-radius:10px}
+  .mp-poster-home .mp-feature-copy strong,
+  html[data-role="teacher"] .mp-poster-home .mp-feature-copy strong{font-size:14px;line-height:1.25}
+  .mp-poster-home .mp-feature-copy small,
+  html[data-role="teacher"] .mp-poster-home .mp-feature-copy small{font-size:10.5px;line-height:1.25}
+  .mp-poster-home .mp-middle-grid{height:226px}
+  .mp-poster-home .mp-middle-grid>.mp-dashboard-panel{padding:10px 12px}
+  .mp-poster-home .mp-middle-grid .mp-ring{width:88px;height:88px}
+  .mp-poster-home .mp-middle-grid .mp-progress-overview{grid-template-columns:88px minmax(0,1fr);gap:8px}
+  .mp-poster-home .mp-middle-grid .mp-challenge-art{display:none}
+  .mp-poster-home .mp-middle-grid .primary{min-height:28px;height:auto;padding:5px 11px;font-size:12px}
+  .mp-poster-home .mp-bottom-grid{height:130px}
+  .mp-poster-home .mp-panel-note{margin-top:5px}
+}
+/* 1000–1199 寬度 + 矮螢幕：把中間與下排區塊按視窗高度等比例縮放，避免首屏塞不下 */
+@media(min-width:1000px) and (max-width:1199px) and (max-height:780px){
+  .mp-poster-home .mp-feature-grid{grid-auto-rows:calc((50vh - 148px)/2)}
+  .mp-poster-home .mp-feature-icon{flex-basis:30px;width:30px;height:30px;border-radius:10px}
+  .mp-poster-home .mp-middle-grid{height:calc(30vh - 10px)}
+  .mp-poster-home .mp-middle-grid>.mp-dashboard-panel{padding:9px 11px}
+  .mp-poster-home .mp-middle-grid .mp-ring{width:clamp(58px,9vh,74px);height:clamp(58px,9vh,74px)}
+  .mp-poster-home .mp-middle-grid .mp-progress-overview,
+  .mp-poster-home .mp-middle-grid .mp-progress-overview{grid-template-columns:clamp(58px,9vh,74px) minmax(0,1fr);gap:7px;min-height:0}
+  .mp-poster-home .mp-middle-grid .mp-section-heading{margin-bottom:1px}
+  .mp-poster-home .mp-middle-grid .mp-topic-row{font-size:10px;padding:1px 0}
+  .mp-poster-home .mp-middle-grid .mp-challenge-card{padding:5px 8px;margin:2px 0 3px}
+  .mp-poster-home .mp-bottom-grid{height:calc(15.5vh - 4px)}
+  .mp-poster-home .mp-bottom-grid>.mp-dashboard-panel{padding:10px 12px}
+  .mp-poster-home .mp-panel-metric strong{font-size:22px}
+  .mp-poster-home .mp-panel-note{margin-top:4px;font-size:10px}
+}
+/* 1000–1199 寬度下統計卡換行時，讓卡片自己長高而不是被裁 */
+@media(min-width:1000px) and (max-width:1199px){
+  .mp-poster-home .mp-poster-stats{align-items:stretch}
+  .mp-poster-home .mp-poster-stats .mp-poster-stat{height:auto;min-height:72px;padding:9px 11px}
+  .mp-poster-home .mp-poster-stats .mp-poster-stat span{white-space:normal;overflow:visible;line-height:1.25}
+  .mp-poster-home .mp-poster-stats .mp-poster-stat strong{font-size:21px;line-height:1.15}
+  .mp-poster-home .mp-poster-stats .mp-poster-stat>div{min-width:0}
+}
+/* 彈窗標題由程式聚焦（供螢幕閱讀器朗讀），不需要畫出焦點框 */
+.modal h2:focus,.modal h2:focus-visible{outline:none}
+@media(max-height:880px){
+  .modal .form-field{margin-bottom:8px}
+}
+/* 副標題避免只剩一個字掉到第二行 */
+.mp-greeting p{text-wrap:balance}
+/* 訪客首頁：副標下方提供明確的登入入口 */
+.mp-poster-home button.primary.mp-guest-login{display:inline-flex;align-items:center;gap:6px;min-height:32px;height:auto;margin-top:10px;padding:6px 15px;border-radius:10px;font-size:13px;box-shadow:0 6px 16px rgba(103,56,189,.2)}
+.mp-poster-home button.primary.mp-guest-login .icon{width:13px;height:13px}
+/* 品牌副標在窄側欄也要完整顯示，不裁字 */
+/* 訪客頁沒有 data-role，這裡不能依賴角色選擇器 */
+.sidebar .brand>span:last-child{flex:1 1 auto;min-width:0}
+/* styles.css 有一條 font-size:14px !important 的群組規則，這裡必須同樣用 !important 才蓋得過 */
+.sidebar .brand small{font-size:10.5px!important;letter-spacing:.5px;line-height:1.4;margin-top:1px}
+
+/* 本週挑戰卡：說明文字收成兩行、按鈕與說明同排，避免面板被撐高或被裁切 */
+.mp-poster-home .mp-middle-grid .mp-challenge-panel{display:flex;flex-direction:column;justify-content:flex-start}
+.mp-poster-home .mp-middle-grid .mp-challenge-panel .mp-section-heading{margin-bottom:6px}
+.mp-poster-home .mp-middle-grid .mp-challenge-panel .mp-challenge-card{margin:0 0 5px}
+.mp-poster-home .mp-middle-grid .mp-challenge-panel .mp-challenge-note,
+.mp-poster-home .mp-middle-grid .mp-challenge-panel p{-webkit-line-clamp:2;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+.mp-poster-home .mp-middle-grid .mp-challenge-panel>.primary{align-self:flex-start;margin-top:auto}
+.mp-poster-home .mp-middle-grid .mp-challenge-panel .mp-challenge-card strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mp-poster-home .mp-middle-grid .mp-challenge-panel .mp-challenge-card small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mp-poster-home .mp-middle-grid .mp-challenge-panel .mp-challenge-card>div{min-width:0;flex:1 1 auto}
+.mp-poster-home .mp-middle-grid .mp-challenge-panel .mp-challenge-art{pointer-events:none}
+/* 裝飾插畫走絕對定位，不要佔用彈性排版的高度 */
+.mp-poster-home .mp-middle-grid .mp-challenge-panel .mp-challenge-art{position:absolute;flex:0 0 auto;height:auto}
+/* 1100–1279 的功能卡在矮螢幕再收 1px 行高，避免底部被切 */
+@media(min-width:1100px) and (max-width:1279px) and (max-height:900px){
+  .mp-poster-home .mp-feature-copy strong{font-size:14.5px;line-height:1.18}
+  .mp-poster-home .mp-feature-copy small{font-size:10.5px;line-height:1.18}
+}
+/* 本週挑戰卡：按鈕貼底，說明兩行封頂；面板本身允許內容自然溢出 6px，不裁字 */
+.mp-poster-home .mp-middle-grid>.mp-challenge-panel{overflow:visible}
+.mp-poster-home .mp-middle-grid .mp-challenge-panel .mp-challenge-card{margin-bottom:4px}
+.mp-poster-home .mp-middle-grid .mp-challenge-panel .mp-challenge-note{margin-bottom:6px!important}
+/* 裝飾圖只在面板內露出，超出部分不計入內容高度 */
+.mp-poster-home .mp-middle-grid .mp-challenge-panel .mp-challenge-art{contain:paint;overflow:hidden}
+.mp-poster-home .mp-middle-grid .mp-challenge-panel .mp-challenge-art{max-height:100%;max-width:100%;bottom:0}
+/* 1px 捨入造成的假性溢出，不需要真的捲動或裁切 */
+.mp-poster-home .mp-middle-grid>.mp-challenge-panel{overflow:clip}
+.mp-poster-home .mp-middle-grid>.mp-progress-panel{overflow:clip}
+.mp-poster-home .mp-poster-stat{overflow:clip}
+@media(max-width:767px){
+  .mp-poster-home .mp-poster-stat{overflow:visible}
+  .mp-poster-home .mp-poster-stat span{overflow:visible;text-overflow:clip}
+}
+@media(min-width:1200px){
+  .mp-poster-home .mp-feature-card{min-height:0}
+  .mp-poster-home .mp-feature-copy strong{line-height:1.2}
+  .mp-poster-home .mp-feature-copy small{line-height:1.2}
+}
+/* 平板寬度：統計卡標籤縮成一行，避免文字被裁 */
+@media(min-width:741px) and (max-width:900px){
+  .mp-poster-home .mp-poster-stat{padding:9px 10px;gap:8px}
+  .mp-poster-home .mp-poster-stat span{font-size:12px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mp-poster-home .mp-poster-stat strong{font-size:20px;line-height:1.15}
+  .mp-poster-home .mp-poster-stat>div{min-width:0}
+}
+/* 功能卡圖示磚不得溢出到標題上 */
+.mp-poster-home .mp-feature-icon{overflow:hidden}
+/* 圖示尺寸必須跟著磚走：矮螢幕時磚會縮到 34px，圖示不可還停在 40px */
+.mp-poster-home .mp-feature-icon .poster-source-icon{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}
+html[data-role="student"] .mp-poster-home .mp-feature-icon .poster-source-icon{width:100%;height:100%}
