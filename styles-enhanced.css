@@ -2307,6 +2307,37 @@ html[data-role="student"] .mp-poster-mastery i:before{background:#7541d5}
 .mp-poster-bank-bar .search-field,.mp-poster-bank-bar button{height:46px;min-height:46px;}
 .mp-poster-bank-chips{margin-bottom:16px;}
 .mp-poster-bank-grid{grid-auto-rows:minmax(76px,auto);}
+/* 首頁插畫只留在右側、內容留在左側：兩者不重疊，插畫也一律排在內容之後，
+   任何情況下都不會蓋到統計卡與功能卡。 */
+.mp-primary-art{z-index:-1;}
+@media(min-width:1200px){
+  .mp-poster-home .mp-primary-art{width:38%;min-width:240px;}
+  .mp-poster-home .mp-topline,
+  .mp-poster-home .mp-poster-stats,
+  .mp-poster-home .mp-feature-grid{width:min(60%,820px);}
+}
+@media(min-width:1000px) and (max-width:1199px){
+  .mp-poster-home .mp-primary-art{width:36%;min-width:0;}
+  .mp-poster-home .mp-topline,
+  .mp-poster-home .mp-poster-stats,
+  .mp-poster-home .mp-feature-grid{width:min(62%,760px);}
+  html[data-role="student"] .mp-poster-home .mp-poster-stat{padding:10px 11px;gap:9px;}
+  html[data-role="student"] .mp-poster-home .mp-poster-stat span{font-size:12px;}
+  html[data-role="student"] .mp-poster-home .mp-poster-stat strong{font-size:24px;}
+}
+@media(min-width:741px) and (max-width:999px){
+  .mp-poster-home .mp-primary-art{width:66%;min-width:0;opacity:.3;}
+  .mp-poster-home .mp-topline,
+  .mp-poster-home .mp-poster-stats,
+  .mp-poster-home .mp-feature-grid{width:100%;}
+  .mp-poster-home .mp-feature-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media(max-width:740px){
+  .mp-poster-home .mp-primary-art{width:68%;min-width:0;opacity:.28;}
+  .mp-poster-home .mp-topline,
+  .mp-poster-home .mp-poster-stats,
+  .mp-poster-home .mp-feature-grid{width:100%;}
+}
 @media(min-width:1200px){
   .mp-poster-home .mp-middle-grid,.mp-poster-home .mp-bottom-grid{grid-template-columns:repeat(3,minmax(0,1fr));}
   .mp-poster-home .mp-middle-grid>.mp-dashboard-panel{height:250px;min-height:250px;}
