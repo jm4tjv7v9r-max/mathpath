@@ -17,7 +17,35 @@ function pctText(score, max) {
 
 // ── 數學式子排版（KaTeX）──
 // 題目／答案等文字可用 $...$ 寫行內數學、$$...$$ 寫獨立區塊數學，例如 $x^2-5x+6=0$。
-// KaTeX 尚未載入或語法有誤時安全回退成純文字，不會讓整頁壞掉。
+// KaTeX 只在真的出現數學式時才下載；下載完成後把先前的純文字節點就地補渲染。
+let katexLoading=null, katexFailed=false;
+function ensureKatex(){
+  if(window.katex)return Promise.resolve(true);
+  if(katexFailed)return Promise.resolve(false);
+  if(katexLoading)return katexLoading;
+  katexLoading=new Promise(resolve=>{
+    const css=document.createElement('link');
+    css.rel='stylesheet';css.href='/vendor/katex/katex.min.css';
+    document.head.appendChild(css);
+    const script=document.createElement('script');
+    script.src='/vendor/katex/katex.min.js';script.async=true;
+    script.onload=()=>{hydrateKatex();setTimeout(hydrateKatex,60);setTimeout(hydrateKatex,300);resolve(true);};
+    script.onerror=()=>{katexFailed=true;katexLoading=null;resolve(false);};
+    document.head.appendChild(script);
+  });
+  return katexLoading;
+}
+function hydrateKatex(){
+  if(!window.katex)return;
+  document.querySelectorAll('code.math-fallback[data-tex]').forEach(el=>{
+    const tex=el.getAttribute('data-tex')||'';
+    const display=el.getAttribute('data-display')==='1';
+    try{
+      const html=window.katex.renderToString(tex,{displayMode:display,throwOnError:false,strict:false,trust:false});
+      if(html.indexOf('katex-error')<0){el.insertAdjacentHTML('afterend',html);el.remove();}
+    }catch(_){}
+  });
+}
 function katexHtml(tex, display){
   try{
     if(window.katex && typeof window.katex.renderToString === 'function'){
@@ -27,7 +55,8 @@ function katexHtml(tex, display){
       if(html.indexOf('katex-error') < 0) return html;
     }
   }catch(_){}
-  return `<code class="math-fallback">${esc(tex)}</code>`;
+  ensureKatex();
+  return `<code class="math-fallback" data-tex="${esc(tex)}" data-display="${display?1:0}">${esc(tex)}</code>`;
 }
 function mathText(value){
   const raw = String(value ?? '');

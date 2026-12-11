@@ -1333,6 +1333,8 @@ html[data-theme="night"] .mp-bottom-strip small{color:#c4b9d3}
 .mp-records-page .history-filters{margin:0 0 14px;padding:5px;border:1px solid var(--border);border-radius:15px;background:rgba(255,255,255,.62)}
 .mp-records-page .history-filters button{border-radius:11px}
 .mp-records-page .records-panel{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:20px}
+/* 學生版只留上方表格；records-panel 的 hidden 不能被 display:flex 蓋掉，否則同一批錯題會再列一次。 */
+.mp-records-page .records-panel[hidden]{display:none!important}
 .mp-records-page .record{border:1px solid var(--border);border-radius:15px;background:var(--paper);box-shadow:0 2px 9px rgba(65,44,106,.025)}
 .mp-growth-page .metric-row{gap:13px;margin-bottom:16px}
 .mp-growth-page .metric{border-radius:18px}
@@ -1450,7 +1452,10 @@ html[data-role="student"]:not([data-theme="night"]){--green:#7437d3;--green-dark
 html[data-role="teacher"]:not([data-theme="night"]){--green:#3478d0;--green-dark:#245ca7;--mint:#e7f0fd;--accent:#3478d0}
 .mp-dashboard{display:flex;flex-direction:column;gap:13px;max-width:none;margin:0 auto}
 .mp-primary-area{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;gap:12px;min-height:270px;padding:15px;border:1px solid #e4d9f4;border-radius:21px;background:linear-gradient(105deg,#f2eafe 0%,#fbf9ff 60%,#f1f1fc 100%);box-shadow:0 6px 20px rgba(79,49,133,.055)}
-.mp-primary-art{position:absolute;z-index:0;inset:0 0 0 auto;width:42%;min-width:280px;pointer-events:none;opacity:.96;background-image:linear-gradient(90deg,#f4effb 0%,rgba(246,241,251,.95) 13%,rgba(246,241,251,.54) 39%,rgba(246,241,251,0) 76%),var(--mp-home-bg,url('/mathpath-dashboard-hero.webp?v=20261208')),var(--mp-home-fallback,url('/mathpath-dashboard-hero.webp?v=20261208'));background-size:100% 100%,auto 132%,auto 132%;background-position:center,right top,right top;background-repeat:no-repeat,no-repeat,no-repeat}
+.mp-primary-art{--mp-art-gradient:linear-gradient(90deg,#f4effb 0%,rgba(246,241,251,.95) 13%,rgba(246,241,251,.54) 39%,rgba(246,241,251,0) 76%);--mp-art-layer:none;position:absolute;z-index:0;inset:0 0 0 auto;width:42%;min-width:280px;pointer-events:none;opacity:.96;background-color:#f0eafa;background-image:var(--mp-art-gradient),var(--mp-art-layer);background-size:100% 100%,auto 132%;background-position:center,right top;background-repeat:no-repeat}
+/* 輪播插畫成功解碼後才換上；失敗才載入固定底圖，正常只下載一張大圖。 */
+.mp-primary-art.is-art-ready{--mp-art-layer:var(--mp-home-bg,url('/mathpath-dashboard-hero.webp?v=20261208'))}
+.mp-primary-art.is-art-fallback{--mp-art-layer:var(--mp-home-fallback,url('/mathpath-dashboard-hero.webp?v=20261208'))}
 .mp-topline .mp-stat-row{width:74%;justify-self:start}
 .mp-topline{position:relative;z-index:2;display:grid;grid-template-columns:minmax(250px,.88fr) minmax(420px,1.55fr);align-items:center;gap:12px;min-height:88px}
 .mp-greeting{display:flex;align-items:center;gap:13px;min-width:0}
@@ -1555,14 +1560,14 @@ html[data-role="teacher"]:not([data-theme="night"]){--green:#3478d0;--green-dark
 .mp-class-row strong,.mp-class-row small{overflow:hidden;font-size:9px;text-overflow:ellipsis;white-space:nowrap}
 .mp-class-row small{color:#786d88}
 html[data-role="teacher"] .mp-primary-area{border-color:#d6e4f5;background:linear-gradient(105deg,#eaf2fd 0%,#fbfdff 60%,#edf4fd 100%)}
-html[data-role="teacher"] .mp-primary-art{background-image:linear-gradient(90deg,#eef4fc 0%,rgba(239,245,253,.95) 13%,rgba(239,245,253,.5) 40%,rgba(239,245,253,0) 76%),var(--mp-home-bg,url('/mathpath-teacher-bg.webp?v=20261208b')),var(--mp-home-fallback,url('/mathpath-teacher-bg.webp?v=20261208b'))}
+html[data-role="teacher"] .mp-primary-art{--mp-art-gradient:linear-gradient(90deg,#eef4fc 0%,rgba(239,245,253,.95) 13%,rgba(239,245,253,.5) 40%,rgba(239,245,253,0) 76%)}
 html[data-role="teacher"] .mp-date,html[data-role="teacher"] .mp-kicker{color:#4f75b0}
 html[data-role="teacher"] .mp-greeting-avatar{background:linear-gradient(150deg,#c9ddfb,#6e9bdd)}
 html[data-role="teacher"] .mp-challenge-panel{border-color:#d6e4f5;background:linear-gradient(145deg,#eaf3ff,#fff 82%)}
 html[data-role="teacher"] .mp-challenge-icon{background:#e1edfc;color:#3974bc}
 html[data-role="teacher"] .mp-challenge-panel .mp-challenge-icon{background:linear-gradient(145deg,#e5efff,#c9ddfa);color:#3974bc}
 html[data-theme="night"] .mp-primary-area{border-color:#453b56;background:linear-gradient(105deg,#292335 0%,#262331 60%,#252b3b 100%)}
-html[data-theme="night"] .mp-primary-art{opacity:.42;background-image:linear-gradient(90deg,#292335 0%,rgba(41,35,53,.93) 14%,rgba(41,35,53,.55) 44%,rgba(41,35,53,.08) 78%),var(--mp-home-bg,url('/mathpath-dashboard-hero.webp?v=20261208')),var(--mp-home-fallback,url('/mathpath-dashboard-hero.webp?v=20261208'))}
+html[data-theme="night"] .mp-primary-art{--mp-art-gradient:linear-gradient(90deg,#292335 0%,rgba(41,35,53,.93) 14%,rgba(41,35,53,.55) 44%,rgba(41,35,53,.08) 78%);opacity:.42}
 html[data-theme="night"] .mp-greeting h1,html[data-theme="night"] .mp-section-heading h2{color:#f2ecfc}
 html[data-theme="night"] .mp-greeting p,html[data-theme="night"] .mp-date,html[data-theme="night"] .mp-feature-copy small,
 html[data-theme="night"] .mp-stat-copy>span,html[data-theme="night"] .mp-stat-copy em,html[data-theme="night"] .mp-task-main small,
@@ -2196,6 +2201,7 @@ html[data-role="student"] body[data-page="mistakes"] .history-filters{display:no
 .mp-poster-tabs button{min-height:34px;padding:7px 16px;border:1px solid #e3d8ef;border-radius:999px;background:#fff;color:#675879;font-size:13px;font-weight:650}
 .mp-poster-tabs button.active{background:var(--green);border-color:var(--green);color:#fff}
 .mp-poster-mistakes-layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:12px}
+.mp-mistakes-table{min-width:0}
 .mp-poster-table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e9e1f3;border-radius:14px;overflow:hidden}
 .mp-poster-table th,.mp-poster-table td{padding:12px 14px;text-align:left;border-bottom:1px solid #f1ebf6;font-size:13px;color:#4a3b5c}
 .mp-poster-table th{background:#faf7ff;color:#6b5d7f;font-size:12px}
@@ -2247,8 +2253,8 @@ html[data-role="student"] .mp-poster-growth.view-contest [data-student-growth-pa
   .mp-poster-stat strong{font-size:20px}
   .mp-poster-bank-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
   .mp-poster-bank-bar button{padding:0 12px;font-size:12px}
-  .mp-poster-bank-chips{gap:6px;overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px}
-  .mp-poster-bank-chip{flex:0 0 auto;min-height:30px;padding:5px 12px;font-size:12px}
+  .mp-poster-bank-chips{gap:6px;overflow:visible;flex-wrap:wrap;padding-bottom:0}
+  .mp-poster-bank-chip{flex:0 1 auto;min-height:30px;padding:5px 12px;font-size:12px}
   .mp-poster-bank-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .mp-poster-bank-card{min-height:68px;gap:8px;padding:9px}
   .mp-poster-bank-symbol{flex-basis:34px;width:34px;height:34px;font-size:15px}
@@ -2574,8 +2580,9 @@ html[data-role="teacher"] .mp-poster-home .mp-feature-copy small{font-size:13px}
 @media(max-width:740px){
   .topbar-left{gap:8px;min-width:0}
   .topbar-left:after{content:"MathPath";font-size:16px;font-weight:800;color:#3b2483;letter-spacing:-.2px;white-space:nowrap}
-  .sidebar{padding-bottom:22px}
-  .sidebar .side-bottom{padding-bottom:14px}
+  .sidebar{padding-bottom:22px;overflow:hidden}
+  .sidebar #nav{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-right:2px}
+  .sidebar .side-bottom{position:relative;bottom:auto;z-index:3;flex:0 0 auto;margin-top:0;padding:8px 0 14px;background:var(--paper,#fff);box-shadow:0 -10px 18px rgba(64,43,103,.07)}
   .mp-primary-art{opacity:.16}
   .mp-poster-home .mp-greeting p,html[data-role="student"] .mp-greeting p{color:#4a4763}
 }
@@ -2589,6 +2596,28 @@ html[data-role="teacher"] .mp-poster-home .mp-feature-copy small{font-size:13px}
   .modal h2{font-size:20px;margin:2px 0 4px}
   .modal .modal-intro{font-size:12.5px;line-height:1.4;margin-bottom:6px}
   .modal .form-field{margin-bottom:10px}
+}
+/* 600–720px 高的視窗：登入按鈕必須在首屏可見，不要求使用者先捲動 */
+@media(max-height:720px){
+  .modal.login-modal{padding:14px 16px;max-height:calc(100dvh - 16px)}
+  .modal.login-modal .login-brand{margin-bottom:2px;font-size:16px;gap:7px}
+  .modal.login-modal .login-brand .brand-symbol{width:32px;height:34px;font-size:21px}
+  .modal.login-modal .login-brand .brand-symbol span{font-size:15px}
+  .modal.login-modal h2{font-size:17px;margin:0 0 2px}
+  .modal.login-modal .modal-intro{display:none}
+  .modal.login-modal .role-cards{margin:6px 0;gap:6px}
+  .modal.login-modal .role-card{padding:7px 10px;gap:2px 8px;border-radius:10px}
+  .modal.login-modal .role-card-icon{width:30px;height:30px}
+  .modal.login-modal .role-card strong{font-size:14px}
+  .modal.login-modal .role-card small{font-size:10.5px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .modal.login-modal #login-form input{font-size:14px;padding:9px 10px}
+  .modal.login-modal .form-field{margin-bottom:6px}
+  .modal.login-modal .field-label{margin-bottom:3px;font-size:12px}
+  .modal.login-modal .login-remembered{display:none}
+  .modal.login-modal .remember-line{margin:2px 0 6px;font-size:12px;line-height:1.4}
+  .modal.login-modal .remember-line small{font-size:10.5px}
+  .modal.login-modal .login-submit{padding:10px 12px;font-size:15px;margin-top:2px}
+  .modal.login-modal .demo-accounts{margin-top:6px;padding:6px 9px;font-size:10.5px;line-height:1.35}
 }
 
 /* ── P1：下排資訊卡統一為「標題列 → 核心數據 → 底部說明」 ── */
@@ -2798,10 +2827,6 @@ html[data-role="teacher"] .mp-poster-home .mp-feature-copy small{font-size:13px}
 /* 圖示尺寸必須跟著磚走：矮螢幕時磚會縮到 34px，圖示不可還停在 40px */
 .mp-poster-home .mp-feature-icon .poster-source-icon{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}
 html[data-role="student"] .mp-poster-home .mp-feature-icon .poster-source-icon{width:100%;height:100%}
-/* 輪換插畫未解碼或載入時，固定底圖保持可見，不留下淺紫空白 */
-.mp-poster-home .mp-primary-art{background-color:#f0eafa;background-image:linear-gradient(90deg,#f4effb 0%,rgba(246,241,251,.95) 13%,rgba(246,241,251,.54) 39%,rgba(246,241,251,0) 76%),var(--mp-home-bg,url('/mathpath-dashboard-hero.webp?v=20261208')),var(--mp-home-fallback,url('/mathpath-dashboard-hero.webp?v=20261208'))}
-html[data-role="teacher"] .mp-poster-home .mp-primary-art{background-image:linear-gradient(90deg,#eef4fc 0%,rgba(239,245,253,.95) 13%,rgba(239,245,253,.5) 40%,rgba(239,245,253,0) 76%),var(--mp-home-bg,url('/mathpath-teacher-bg.webp?v=20261208b')),var(--mp-home-fallback,url('/mathpath-teacher-bg.webp?v=20261208b'))}
-html[data-theme="night"] .mp-poster-home .mp-primary-art{background-image:linear-gradient(90deg,#292335 0%,rgba(41,35,53,.93) 14%,rgba(41,35,53,.55) 44%,rgba(41,35,53,.08) 78%),var(--mp-home-bg,url('/mathpath-dashboard-hero.webp?v=20261208')),var(--mp-home-fallback,url('/mathpath-dashboard-hero.webp?v=20261208'))}
 /* 「加油！」獨立於淡化插畫層，手機端文字保持深紫與完整不透明 */
 .mp-poster-home>.mp-primary-area>.mp-art-cheer{position:absolute;right:14px;top:10px;z-index:3;color:#3f217e;opacity:1}
 @media(max-width:740px){.mp-poster-home>.mp-primary-area>.mp-art-cheer{right:12px;color:#3f217e;opacity:1}}
@@ -2812,3 +2837,20 @@ html[data-theme="night"] .mp-poster-home .mp-primary-art{background-image:linear
 .mp-poster-home .mp-feature-card.tone-2 .mp-feature-icon{background:#e1f3e7}
 /* 訪客、學生與教師共用今日作業輔助字級，與下排卡片說明統一 */
 .mp-poster-home .mp-task-note{font-size:12px;line-height:1.4;color:#77758e}
+/* 手機版寬表：先給可捲動提示，避免看起來像被裁掉 */
+.table-scroll{overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.table-scroll-hint{display:none;margin:0 0 6px;font-size:11px;line-height:1.4;color:#7a7793}
+@media(max-width:1100px){.table-scroll-hint{display:block}}
+/* 360px 極窄螢幕：工具列、範本列與還原卡不得撐出畫面 */
+@media(max-width:420px){
+  .writing-toolbar{padding:7px 6px}
+  .item-transform-field{gap:4px;font-size:11.5px}
+  .item-transform-field input[type=range]{width:64px}
+  .label-size-value{min-width:18px}
+  .layout-row #tpl-name{flex:1 1 100%;min-width:0;width:100%}
+  .layout-row input[type=file]{flex:1 1 100%;width:100%;min-width:0;max-width:100%}
+  .restore-grid{grid-template-columns:minmax(0,1fr)}
+  .restore-card{min-width:0;padding:12px}
+  .restore-card input[type=file]{max-width:100%}
+  .settings-panel{padding:16px 14px}
+}

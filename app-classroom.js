@@ -585,7 +585,7 @@ async function classroomStudentPage() {
     ${heading('CLASSROOM', '課堂', '輸入老師給的 6 位課堂碼加入；加入後看目前任務、交你們組的答案。')}
     <section class="panel panel-pad">
       <div class="cr-join">
-        <input id="cr-code" inputmode="numeric" maxlength="6" placeholder="6 位課堂碼" value="${esc(saved)}">
+        <input id="cr-code" inputmode="numeric" maxlength="6" placeholder="6 位課堂碼" aria-label="6 位課堂碼" value="${esc(saved)}">
         <button class="primary" id="cr-join-btn">加入課堂</button>
         <span class="small-text" id="cr-join-msg">${saved ? '' : '課堂碼由老師在投影畫面上顯示。'}</span>
       </div>

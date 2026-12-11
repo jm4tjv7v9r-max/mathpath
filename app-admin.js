@@ -56,18 +56,18 @@ function restoreHtml(){
     <div class="restore-card"><strong>1 · 還原題庫歸檔</strong>
       <p class="field-hint">上傳題庫歸檔 <code>.json</code>。預設只補上缺少的題目（依標題比對）。</p>
       <label class="checkbox-line"><input type="checkbox" id="restore-replace">整批取代現有題庫（會保留原編號；題庫已被作答引用時會被擋下）</label>
-      <input id="restore-questions-file" type="file" accept=".json,application/json">
+      <input id="restore-questions-file" type="file" accept=".json,application/json" aria-label="上傳題庫歸檔">
       <button class="secondary" id="restore-questions-btn">${icon('upload')}還原題庫</button>
       <div class="restore-result" id="restore-questions-result"></div></div>
     <div class="restore-card"><strong>2 · 還原學生作業歸檔</strong>
       <p class="field-hint">上傳學生歸檔 <code>.jsonl</code>，會重建學生帳號、班級、作業、作答與手寫圖。</p>
       <div class="form-field"><label class="field-label" for="restore-password">還原後學生的初始密碼（留空＝每人自動產生）</label><input id="restore-password" type="password" minlength="10" maxlength="256" autocomplete="new-password" placeholder="至少 10 字"></div>
-      <input id="restore-students-file" type="file" accept=".jsonl,.txt,application/x-ndjson">
+      <input id="restore-students-file" type="file" accept=".jsonl,.txt,application/x-ndjson" aria-label="上傳學生作業歸檔">
       <button class="secondary" id="restore-students-btn">${icon('upload')}還原學生作業</button>
       <div class="restore-result" id="restore-students-result"></div></div>
     <div class="restore-card"><strong>3 · 還原完整資料庫備份</strong>
       <p class="field-hint">上傳 <code>.sqlite3</code> 備份，<strong>會取代整個資料庫</strong>（題庫＋學生＋作答＋圖片一次還原）。目前的資料庫會自動保留一份。</p>
-      <input id="restore-db-file" type="file" accept=".sqlite3,.db,application/vnd.sqlite3,application/octet-stream">
+      <input id="restore-db-file" type="file" accept=".sqlite3,.db,application/vnd.sqlite3,application/octet-stream" aria-label="上傳完整資料庫備份">
       <button class="danger" id="restore-db-btn">${icon('upload')}取代並還原資料庫</button>
       <div class="restore-result" id="restore-db-result"></div></div>
   </div></div>`;

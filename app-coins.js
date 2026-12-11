@@ -71,7 +71,7 @@ async function teacherCoinsPage(){
     const count=$('#coin-count');
     if(count)count.textContent=`顯示 ${list.length} / ${students.length} 位`;
     if(!list.length)return '<p class="small-text" style="padding:14px 0">沒有符合條件的學生。</p>';
-    return `<div class="table-scroll"><table class="results-table coin-table"><thead><tr><th>座號</th><th>學生</th><th>班別</th><th>年級</th><th>得分</th><th>每日</th><th>獎勵／調整</th><th class="coin-sortable" data-coin-sort title="按一下依總計排序">總計${sortArrow()}</th><th>加金幣</th></tr></thead><tbody>${list.map(rowHtml).join('')}</tbody></table></div>`;
+    return `<p class="table-scroll-hint">左右滑動查看完整欄位</p><div class="table-scroll"><table class="results-table coin-table"><thead><tr><th>座號</th><th>學生</th><th>班別</th><th>年級</th><th>得分</th><th>每日</th><th>獎勵／調整</th><th class="coin-sortable" data-coin-sort title="按一下依總計排序">總計${sortArrow()}</th><th>加金幣</th></tr></thead><tbody>${list.map(rowHtml).join('')}</tbody></table></div>`;
   };
   $('#main').innerHTML=`<div class="fade-in">${heading('COINS','金幣','學生每得 1 分 = 1 枚金幣，每天第一次登入 +10；你可以再獎勵 10、20 或 50 枚。')}
     <section class="panel panel-pad"><div class="roster-filter"><label class="search-field">${icon('search')}<input id="coin-search" placeholder="搜尋姓名、學號、座號或班別…" aria-label="搜尋學生"></label><select id="coin-class" aria-label="班別"><option value="">全部班別</option><option value="__none">未分班</option>${classes.map(c=>`<option value="${c.id}">${esc(c.name)}（${c.studentCount}）</option>`).join('')}</select><span class="small-text" id="coin-count"></span></div>

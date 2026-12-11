@@ -13,8 +13,8 @@ async function paperLayoutPage(){
       <h2 style="margin-bottom:6px">① 範本</h2>
       <p class="field-hint">上傳一份「排版正確」的卷：Word（.docx）直接讀結構；PDF 會用 AI 看版面（頁邊、字級、題號、配分位置、選項欄數）。</p>
       <div class="layout-row">
-        <input id="tpl-name" placeholder="範本名稱，例如：培華高一測驗">
-        <input id="tpl-file" type="file" accept=".docx,.pdf">
+        <input id="tpl-name" placeholder="範本名稱，例如：培華高一測驗" aria-label="範本名稱">
+        <input id="tpl-file" type="file" accept=".docx,.pdf" aria-label="上傳範本檔案">
         <button class="primary" id="tpl-save">儲存為範本</button>
       </div>
       <div id="tpl-file-chip" class="small-text" style="margin-top:8px" hidden></div>
@@ -28,7 +28,7 @@ async function paperLayoutPage(){
       <h2 style="margin-bottom:6px">② 新卷</h2>
       <p class="field-hint">上傳內容正確、排版未整理的卷（.docx 或 .pdf）。Word 的方程式會原樣保留；PDF 會先由 AI 轉寫成題目（需在 ① 勾選「送給外部 AI 分析」）。</p>
       <div class="layout-row">
-        <input id="paper-file" type="file" accept=".docx,.pdf">
+        <input id="paper-file" type="file" accept=".docx,.pdf" aria-label="上傳試卷檔案">
         <button class="primary" id="paper-apply">排版並下載</button>
       </div>
       <div id="paper-file-chip" class="small-text" style="margin-top:8px" hidden></div>

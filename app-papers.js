@@ -178,7 +178,7 @@ async function papersPage(){
   $('#main').innerHTML=`<div class="fade-in">${head}
     <section class="panel panel-pad" style="margin-bottom:16px">
       <div class="layout-row">
-        <input id="paper-q" placeholder="搜尋卷名或題目文字" value="${esc(paperFilter.q)}">
+        <input id="paper-q" aria-label="搜尋卷名或題目文字" placeholder="搜尋卷名或題目文字" value="${esc(paperFilter.q)}">
         <select id="paper-year">${pick(f.years,paperFilter.year,'全部年份')}</select>
         <select id="paper-grade">${pick(f.grades,paperFilter.grade,'全部級別')}</select>
         <select id="paper-term">${pick(f.terms,paperFilter.term,'全部學段')}</select>
