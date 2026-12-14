@@ -18,3 +18,7 @@ competitions-inbox.json
 
 # 測試用的暫存目錄（沙箱禁止刪除時留下的工作區臨時檔）
 .tmp_test/
+
+# AI 生成的原始插畫 PNG（未引用，僅供設計參考；實際使用的是已壓縮的 .webp）
+assets/Create_*.png
+assets/Wide_*.png
