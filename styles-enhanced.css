@@ -2841,6 +2841,14 @@ html[data-role="student"] .mp-poster-home .mp-feature-icon .poster-source-icon{w
 .table-scroll{overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
 .table-scroll-hint{display:none;margin:0 0 6px;font-size:11px;line-height:1.4;color:#7a7793}
 @media(max-width:1100px){.table-scroll-hint{display:block}}
+/* 排行榜手機版：收窄欄距與字級，五欄可完整顯示不必橫捲 */
+@media(max-width:480px){
+  #board-body .board-table{font-size:calc(12px*var(--fs))}
+  #board-body .board-table th{padding:6px 3px;font-size:calc(11px*var(--fs))}
+  #board-body .board-table td{padding:7px 3px}
+  #board-body .board-table .board-rank{width:26px}
+  #board-body .board-table .board-seat{display:block;margin-top:1px;font-size:calc(10px*var(--fs));line-height:1.3}
+}
 /* 360px 極窄螢幕：工具列、範本列與還原卡不得撐出畫面 */
 @media(max-width:420px){
   .writing-toolbar{padding:7px 6px}
