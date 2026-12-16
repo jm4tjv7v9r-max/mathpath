@@ -1784,8 +1784,8 @@ body[data-page="home"] #help-btn{display:none}
 .topbar-left:after{font-size:14px;letter-spacing:.02em;color:#5b2fa5}
 #avatar.avatar{height:34px;padding:2px 8px 2px 3px;background:#fff;border-color:#e6ddf3}
 #avatar .mp-avatar-mark{width:26px;height:26px;font-size:11px}
-html[data-role="student"] #avatar .mp-avatar-mark{background-image:url('/mathpath-student-bg-03.webp?v=20261208b');background-size:330% auto;background-position:76% 14%;color:transparent}
-html[data-role="teacher"] #avatar .mp-avatar-mark{background-image:url('/mathpath-teacher-bg.webp?v=20261208b');background-size:330% auto;background-position:76% 14%;color:transparent}
+html[data-role="student"] #avatar .mp-avatar-mark{background-image:url('/poster-icons/avatar-student.png');background-size:cover;background-position:center;color:transparent}
+html[data-role="teacher"] #avatar .mp-avatar-mark{background-image:url('/poster-icons/avatar-teacher.png');background-size:cover;background-position:center;color:transparent}
 #avatar .mp-avatar-name{font-size:11px}
 .top-notice .icon{width:18px;height:18px}
 main{padding:8px 16px 0!important}
@@ -2100,7 +2100,8 @@ html[data-role="student"] .breadcrumbs>span,
 html[data-role="student"] .breadcrumbs>strong,
 html[data-role="student"] #side-promo{display:none!important}
 html[data-role="student"] #avatar .mp-avatar-name,
-html[data-role="student"] #avatar>svg{display:none!important}
+html[data-role="student"] #avatar>svg,
+html[data-role="student"] #avatar>img{display:none!important}
 html[data-role="student"] #avatar{padding:0;width:36px;height:36px;border-radius:50%;overflow:hidden}
 html[data-role="student"] #avatar .mp-avatar-mark{width:100%;height:100%;border-radius:50%;color:transparent}
 

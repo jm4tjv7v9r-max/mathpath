@@ -12369,7 +12369,8 @@ class Handler(BaseHTTPRequestHandler):
                 'category-probability.png', 'category-calculus.png', 'category-other.png',
                 'stat-time.png', 'stat-correct.png', 'stat-coins.png',
                 'control-search.png', 'control-bell.png', 'control-account.png', 'control-arrow.png',
-                'tool-pencil.png', 'tool-eraser.png', 'tool-undo.png', 'tool-trash.png', 'ai-hint.png'
+                'tool-pencil.png', 'tool-eraser.png', 'tool-undo.png', 'tool-trash.png', 'ai-hint.png',
+                'avatar-student.png', 'avatar-teacher.png'
             }
             if self.command == 'GET' and path.startswith('/poster-icons/'):
                 name = path[len('/poster-icons/'):]
@@ -12397,7 +12398,8 @@ class Handler(BaseHTTPRequestHandler):
                 'category-probability.png', 'category-calculus.png', 'category-other.png',
                 'stat-time.png', 'stat-correct.png', 'stat-coins.png',
                 'control-search.png', 'control-bell.png', 'control-account.png', 'control-arrow.png',
-                'tool-pencil.png', 'tool-eraser.png', 'tool-undo.png', 'tool-trash.png', 'ai-hint.png'
+                'tool-pencil.png', 'tool-eraser.png', 'tool-undo.png', 'tool-trash.png', 'ai-hint.png',
+                'avatar-student.png', 'avatar-teacher.png'
             }
             if self.command == 'GET' and path.startswith('/poster-icons/'):
                 name = path[len('/poster-icons/'):]
