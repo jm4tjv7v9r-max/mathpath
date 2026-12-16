@@ -4481,5 +4481,12 @@ if(brandLink)brandLink.addEventListener('click',e=>{
   if(busy)return toast('目前操作正在進行，請等待完成。');
   if(S.user)navigate('home');else navigate('homework');
 });
-async function init(){loadBookmarks();dashboardPage();try{const session=await api('/api/session');serverOnline=true;serverIssue='';if(session.user){await refresh();dashboardPage();}}catch(e){serverIssue=e.message;toast(/初始化/.test(e.message)?e.message:'無法連接網站服務；目前為訪客界面預覽。請確認網站服務狀態。');}}
+async function init(){
+  loadBookmarks();
+  // 先顯示載入中，等 /api/session 確定身分後才畫首頁：避免已登入使用者先閃一下訪客首頁，
+  // 還多下載一張大型背景插畫（先訪客圖、再個人圖，等於每次進首頁抓兩張大圖）。
+  $('#main').innerHTML=`<div class="mp-dashboard-loading">${empty('正在準備你的學習空間','讀取作業與學習摘要。')}</div>`;
+  try{const session=await api('/api/session');serverOnline=true;serverIssue='';if(session.user){await refresh();}}catch(e){serverIssue=e.message;toast(/初始化/.test(e.message)?e.message:'無法連接網站服務；目前為訪客界面預覽。請確認網站服務狀態。');}
+  dashboardPage();
+}
 init();
