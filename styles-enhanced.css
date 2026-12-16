@@ -1397,6 +1397,8 @@ html[data-theme="night"] .mp-growth-page .growth-panel:last-child{border-color:#
   .mp-record-stat>strong{font-size:24px}
   .mp-record-stat>small{font-size:10px}
   .mp-records-page .history-filters{display:flex;overflow:auto;white-space:nowrap}
+  /* 教師版有 5 個篩選（全部／需要鞏固／等待批閱／已收藏／按題匯總），窄螢幕改為換行全顯，不必橫向滑動找按鈕。 */
+  html[data-role="teacher"] .mp-records-page .history-filters{flex-wrap:wrap;overflow:visible;white-space:normal}
   .mp-records-page .records-panel{padding:11px}
   .mp-growth-page .growth-panel:last-child{align-items:flex-start;flex-direction:column;padding:17px}
   .mp-contests-page>section.panel{padding:13px}
