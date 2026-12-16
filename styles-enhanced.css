@@ -1370,6 +1370,12 @@ html[data-theme="night"] .mp-growth-page .growth-panel:last-child{border-color:#
   .mp-growth-page .growth-panel:last-child{grid-column:auto}
   .mp-record-overview{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+/* 比賽清單標題列：平板與手機改為兩行，避免「比賽清單」被擠成逐字換行 */
+@media(max-width:900px){
+  .mp-contests-page .panel-heading{flex-wrap:wrap;align-items:flex-start;gap:8px}
+  .mp-contests-page .panel-heading h2{white-space:nowrap;flex:0 0 auto}
+  .mp-contests-page .contest-heading-actions{width:100%;justify-content:space-between;gap:8px}
+}
 @media(max-width:640px){
   .mp-bank-page>.page-heading,.mp-practice-page>.page-heading,.mp-answer-page>.page-heading,
   .mp-records-page>.page-heading,.mp-growth-page>.page-heading,.mp-contests-page>.page-heading,
@@ -2583,6 +2589,9 @@ html[data-role="teacher"] .mp-poster-home .mp-feature-copy small{font-size:13px}
 @media(max-width:740px){
   .topbar-left{gap:8px;min-width:0}
   .topbar-left:after{content:"MathPath";font-size:16px;font-weight:800;color:#3b2483;letter-spacing:-.2px;white-space:nowrap}
+  /* 手機版頂欄：快速連結收進漢堡選單（側欄內已有日曆／排行榜／比賽／新手上路），
+     讓 MathPath 品牌完整顯示、不被擠成「M…」 */
+  html[data-role] .topbar-links{display:none}
   .sidebar{padding-bottom:22px;overflow:hidden}
   .sidebar #nav{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-right:2px}
   .sidebar .side-bottom{position:relative;bottom:auto;z-index:3;flex:0 0 auto;margin-top:0;padding:8px 0 14px;background:var(--paper,#fff);box-shadow:0 -10px 18px rgba(64,43,103,.07)}
