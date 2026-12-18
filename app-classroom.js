@@ -2,7 +2,7 @@
 // ── 課堂應用（分組教學）────────────────────────────────────────────
 // 所有課堂功能都只在「課堂應用」之下：分組 → 任務 → 開始（教師確認）→ 進行 → 紀錄。
 let crTimerId = null;
-let crStudentTimer = null;
+// crStudentTimer 宣告在 app.js（核心）：navigate() 每次切頁都會用到，模組未載入時才不會 ReferenceError。
 // 離線時先把「加分／標記」排隊，網路回來再依序補送（只排隊，不改伺服器邏輯）
 const CR_OUTBOX = 'crOutbox';
 function crIsOffline(e) {

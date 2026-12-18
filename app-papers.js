@@ -15,20 +15,6 @@ async function ensurePdfModule(){
     throw new Error('PDF 模組載入失敗，請重新整理再試。');
   }
 }
-// 紙本功課：獨立呈現，不混進做題數／正確率，也不進排行榜。
-function paperJourneyHtml(st){
-  const n=(st&&st.paperCount)||0;
-  if(!n)return '';
-  const avg=st.paperAverage==null?'—':st.paperAverage+' 分';
-  const last=st.paperLastAt?dateText(st.paperLastAt):'—';
-  return `<section class="panel panel-pad" style="margin-bottom:16px"><h2 style="margin-bottom:6px">紙本功課</h2>
-    <p class="small-text" style="margin:0 0 12px">教師在課堂上批改的紙本功課，獨立統計：不計入上面的做題數與正確率，也不列入排行榜。</p>
-    <div style="display:flex;gap:28px;flex-wrap:wrap">
-      <div><div class="metric-value">${n}<small> 份</small></div><div class="metric-label">已批改</div></div>
-      <div><div class="metric-value">${avg}</div><div class="metric-label">平均分（100 分制）</div></div>
-      <div><div class="metric-value" style="font-size:calc(15px*var(--fs))">${last}</div><div class="metric-label">最近一次</div></div>
-    </div></section>`;
-}
 // 卷面排版：記住範本的版式，把新卷套成同樣版面（公式以 Word 方程式保留）。
 const DOCX_MIME='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const PDF_MIME='application/pdf';
@@ -47,8 +33,6 @@ function layoutTemplateHtml(list,current){
 let paperFilter={q:'',year:'',grade:'',term:''};
 // 我的試卷一頁 8 份：清單太長時要一直捲，找一份卷很花時間。
 let paperPage=1;
-// 剛剛生成過試卷：不論老師用「關閉」、✕ 還是 ESC 離開，回到列表都要立刻看到新卷。
-let papersStale=false;
 const PAPER_PER_PAGE=8;
 const PAPER_GRADES=['小六','中一','中二','中三','中四','中五','中六'];
 const PAPER_GRADE_ALIAS={初一:'中一',初二:'中二',初三:'中三',高一:'中四',高二:'中五',高三:'中六'};

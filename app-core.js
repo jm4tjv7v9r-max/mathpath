@@ -221,3 +221,25 @@ function rubricProblem(items){
   if(Math.abs(total-100) > 0.01) return `評分標準的百分比總和必須等於 100（目前 ${total}%）。`;
   return '';
 }
+
+// ── 非首屏模組延遲載入 ──
+// 只在特定頁面用到的模組（班級／排行榜、試卷、設定與管理、金幣、卷面排版）不再放進
+// index.html 的 script 標籤，改成 <link rel="mp-lazy" data-module="..."> 宣告路徑；
+// 伺服器一樣會把 ?v= 換成內容雜湊，所以檔案一改就自動失效快取。
+const MP_LAZY_MODULES={};
+document.querySelectorAll('link[rel="mp-lazy"][data-module]').forEach(l=>{MP_LAZY_MODULES[l.dataset.module]=l.getAttribute('href');});
+const MP_LAZY_LOADED={};
+function ensureModule(name){
+  if(!name)return Promise.resolve();
+  if(MP_LAZY_LOADED[name])return MP_LAZY_LOADED[name];
+  const href=MP_LAZY_MODULES[name];
+  if(!href)return Promise.reject(new Error('找不到頁面模組：'+name));
+  MP_LAZY_LOADED[name]=new Promise((resolve,reject)=>{
+    const el=document.createElement('script');
+    el.src=href;el.async=true;
+    el.onload=()=>resolve();
+    el.onerror=()=>{delete MP_LAZY_LOADED[name];el.remove();reject(new Error('頁面模組載入失敗，請檢查網路後再試。'));};
+    document.head.appendChild(el);
+  });
+  return MP_LAZY_LOADED[name];
+}

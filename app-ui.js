@@ -312,8 +312,8 @@ $('#question-list').addEventListener('change',e=>{
   syncPickBar();
 });
 $('#pick-clear').onclick=()=>{pickedQuestions.clear();renderList();syncPickBar();};
-$('#pick-build').onclick=()=>buildPaperModal();
-$('#pick-edit').onclick=()=>bulkEditModal();
+$('#pick-build').onclick=()=>ensureModule('papers').then(()=>buildPaperModal(),e=>toast(e.message));
+$('#pick-edit').onclick=()=>ensureModule('papers').then(()=>bulkEditModal(),e=>toast(e.message));
 $('#pick-verify').onclick=async()=>{
   const ids=pendingPicked();
   if(!ids.length)return toast('選的題目都核驗過了。');
@@ -328,7 +328,7 @@ $('#pick-verify').onclick=async()=>{
 };
 const reviewChip=$('#review-chip');
 if(reviewChip)reviewChip.onclick=()=>{onlyReview=!onlyReview;bank();};
-$('#pick-delete').onclick=()=>bulkDeleteQuestions();
+$('#pick-delete').onclick=()=>ensureModule('papers').then(()=>bulkDeleteQuestions(),e=>toast(e.message));
 $('#question-search').addEventListener('input',e=>{search=e.target.value;currentPage=1;renderList();});$('#grade-filter').addEventListener('change',e=>{grade=e.target.value;currentPage=1;renderList();});$('#level-filter').addEventListener('change',e=>{level=e.target.value;currentPage=1;renderList();});$('#qtype-filter').addEventListener('change',e=>{qtype=e.target.value;currentPage=1;renderList();});$('#sort-filter').addEventListener('change',e=>{sortBy=e.target.value;currentPage=1;renderList();});
 $('#topic-filter').addEventListener('change',e=>{posterTopicFilter=null;posterTopicGroup='';posterTopicChip='全部';topic=e.target.value;subtopic='';currentPage=1;bank();});
 const subFilter=$('#subtopic-filter');
@@ -351,7 +351,7 @@ if(fillBtn)fillBtn.onclick=async()=>{
   await refresh().catch(()=>{});
   bank();
 };
-const lb=$('#export-latex');if(lb)lb.onclick=exportLatexDialog;const eq=$('#export-questions');if(eq)eq.onclick=exportQuestionsCsv;}
+const lb=$('#export-latex');if(lb)lb.onclick=exportLatexDialog;const eq=$('#export-questions');if(eq)eq.onclick=()=>ensureModule('papers').then(()=>exportQuestionsCsv(),e=>toast(e.message));}
 // ── 匯出 LaTeX（XeLaTeX 可編譯）──
 // 後端只回傳 .tex 文字；圖形由瀏覽器轉成 PNG（XeLaTeX 不支援 WebP），再用最小 ZIP 打包下載。
 const CRC_TABLE=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
@@ -553,7 +553,7 @@ function closeModal(){const prev=modalReturnFocus;modalReturnFocus=null;figStudi
   if(!modalStack.length)modalStack=['#modal-root'];
   if(prev?.isConnected)prev.focus();else $('#main').focus();
   // 生成完的卷已經存進資料庫；離開視窗就重讀列表，不要讓老師看到舊清單。
-  if(papersStale){papersStale=false;if(page==='papers'){paperPage=1;paperFilter={q:'',year:'',grade:'',term:''};papersPage();window.scrollTo({top:0,behavior:'smooth'});}}}
+  if(papersStale){papersStale=false;if(page==='papers'&&typeof papersPage==='function'){paperPage=1;paperFilter={q:'',year:'',grade:'',term:''};papersPage();window.scrollTo({top:0,behavior:'smooth'});}}}
 function demoAccountsHtml(){
   if(serverDemo===true)return `<div class="demo-accounts" id="login-demo-note">本地演示帳戶<br>學生：student / Math1234!<br>教師：teacher / Teach1234!<br>校內正式使用前，請先更換演示密碼。</div>`;
   if(serverDemo===false)return `<div class="demo-accounts" id="login-demo-note">此站已更換演示密碼。<br>帳戶與密碼由學校提供，忘記密碼請聯絡老師。</div>`;

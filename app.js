@@ -7,6 +7,9 @@ let figStudio=null;
 // 自主練習的範圍：先選章節（主分類／子分類）與題型，再開始練習。
 let practiceRange={topic:'',subtopic:'',qtype:''};
 let toastTimer, serverOnline=false, busy=false, answerFile=null, selectedOption=null;
+// 由延遲載入的模組（app-classroom.js／app-papers.js）共用；宣告放核心，核心才不會在模組未載入時擲出 ReferenceError。
+// papersStale：剛剛生成過試卷，不論用「關閉」、✕ 還是 ESC 離開，回到列表都要立刻看到新卷。
+let crStudentTimer=null, papersStale=false;
 // 伺服器未就緒（初始化中／初始化失敗）時的原因；成功呼叫任何 API 後就清掉。
 let serverIssue='';
 // 演示帳號是否仍用內建密碼（由 /api/health 回報）：null＝尚未確認。
@@ -3021,6 +3024,20 @@ async function maybeCompressPdf(file,onStatus){
 
 // 全班紙本批閱：一次上傳整疊 PDF（≤80 頁），自動切卷、自動認人，
 // 認不出來的由老師在下拉裡指派（座號優先、姓名相似度輔助）。
+// 紙本功課：獨立呈現，不混進做題數／正確率，也不進排行榜。
+function paperJourneyHtml(st){
+  const n=(st&&st.paperCount)||0;
+  if(!n)return '';
+  const avg=st.paperAverage==null?'—':st.paperAverage+' 分';
+  const last=st.paperLastAt?dateText(st.paperLastAt):'—';
+  return `<section class="panel panel-pad" style="margin-bottom:16px"><h2 style="margin-bottom:6px">紙本功課</h2>
+    <p class="small-text" style="margin:0 0 12px">教師在課堂上批改的紙本功課，獨立統計：不計入上面的做題數與正確率，也不列入排行榜。</p>
+    <div style="display:flex;gap:28px;flex-wrap:wrap">
+      <div><div class="metric-value">${n}<small> 份</small></div><div class="metric-label">已批改</div></div>
+      <div><div class="metric-value">${avg}</div><div class="metric-label">平均分（100 分制）</div></div>
+      <div><div class="metric-value" style="font-size:calc(15px*var(--fs))">${last}</div><div class="metric-label">最近一次</div></div>
+    </div></section>`;
+}
 function growthPage(){
   page='growth';shell();if(!S.user)return loginModal(growthPage);
   const studentPoster=S.user?.role==='student';
@@ -3261,7 +3278,9 @@ $('#bulk-class-toggle').onchange=e=>{$('#bulk-class-field').hidden=!e.target.che
 if($('#export-roster'))$('#export-roster').onclick=()=>exportRosterModal();
 $('#bulk-submit').onclick=async()=>{const {rows,errors}=bulkPreview();if(errors.length)return toast('請先修正名單格式錯誤。');if(!rows.length)return toast('請輸入至少一位學生。');if(rows.length>200)return toast('每批最多200位學生。');const makeClass=$('#bulk-class-toggle').checked,className=$('#bulk-class-name').value.trim();if(makeClass&&!className)return toast('請填寫班級名稱，或取消建立班級。');const b=$('#bulk-submit');b.disabled=true;b.textContent='正在建立…';try{const {users:created}=await api('/api/users/bulk',{students:rows.map(r=>({username:r.username,name:r.name,seat:r.seat,password:r.password}))});let classNote='';if(makeClass){try{const {class:room}=await api('/api/classes',{name:className,studentIds:created.map(u=>u.id)});classNote=`<div class="hint-box" style="margin-top:12px">已同時建立班級「${esc(room.name)}」，共 ${room.studentCount} 位學生，可直接佈置作業。</div>`;}catch(err){classNote=`<div class="inline-error" style="margin-top:12px">帳戶已建立，但班級未建立：${esc(err.message)}可在「作業與成績」重新建立班級。</div>`;}}const merged=rows.map((r,i)=>({username:r.username,password:r.password,name:(created[i]&&created[i].name)||r.name||r.username,seat:(created[i]&&created[i].seat)||r.seat||''}));const hasName=merged.some(r=>r.name!==r.username),hasSeat=merged.some(r=>r.seat);const cols=[['學號',r=>r.username]].concat(hasName?[['姓名',r=>r.name]]:[],hasSeat?[['班內號',r=>r.seat]]:[],[['密碼',r=>r.password]]);const text=[cols.map(c=>c[0]).join('\t'),...merged.map(r=>cols.map(c=>c[1](r)).join('\t'))].join('\n');$('#bulk-result').innerHTML=`<div class="import-warning">已建立 ${created.length} 個帳戶${merged.some(r=>r.name===r.username)?`（${merged.filter(r=>r.name===r.username).length} 個未填姓名，以學號顯示）`:""}。密碼只會顯示這一次，請立即複製並私下發給學生。</div>${classNote}<pre class="code-block">${esc(text)}</pre><button class="secondary wide" id="bulk-copy" style="margin-top:10px">${icon('file')}複製帳號密碼</button>`;$('#bulk-copy').onclick=async()=>{try{await navigator.clipboard.writeText(text);toast('已複製，請妥善保管。');}catch{toast('無法自動複製，請手動選取。');}};$('#bulk-students').value='';$('#bulk-class-toggle').checked=false;$('#bulk-class-field').hidden=true;$('#bulk-class-name').value='';bulkPreview();toast(`已建立 ${created.length} 個學生帳戶。`);}catch(err){$('#bulk-error').textContent=err.message;}finally{b.disabled=false;b.innerHTML=icon('upload')+'批次建立學生帳戶';}};}}catch(e){toast(e.message);}}
 function deploymentHelp(){modal(`<p class="eyebrow">SERVER SETUP</p><h2>啟動與部署說明</h2><p class="modal-intro">資料保存在網站伺服器；實際位置由管理員確認。以下是可選部署方式，不代表目前網站的部署狀態。</p><h3>本機預覽</h3><p class="info-note">雙擊 start.command，或用 Python 3 啟動：</p><pre class="code-block">python3 server.py --host 127.0.0.1 --port 8765</pre><p class="info-note">瀏覽器開啟 http://127.0.0.1:8765。</p><h3>校內連線</h3><p class="info-note">由資訊人員將 --host 設為伺服器的校內 IP，並限制防火牆只允許校內來源；正式使用需反向代理 HTTPS。不要把演示帳戶直接用於全校。</p><h3>目前帳戶範圍</h3><p class="info-note">初始演示配置包含學生與教師帳戶；實際帳戶由管理員確認。教師可在「設定與隱私」建立獨立學生帳戶，避免共用作答紀錄。可在「作業與成績」建立班級並發布作業；校內單一登入及批量帳戶管理仍可再擴充。</p><div class="import-warning">資料保存在網站伺服器；實際位置由管理員確認。預設資料庫路徑為 data/mathpath.sqlite3；備份及保存年限應按學校規定安排。AI 必須另行配置，未配置時手写作答由教師批閱。</div>`);}
-async function navigate(target){if(busy)return toast('目前操作正在進行，請等待完成。');if(crStudentTimer){clearInterval(crStudentTimer);crStudentTimer=null;}preserveDraft();if(page==='practice'&&strokes.length&&target!=='practice'&&!lastResult&&await askCancel('尚未提交的手寫內容未保存。確定離開？'))return;beginView();$('#sidebar').classList.remove('open');if(target!=='practice'){assignmentContext=null;mockContext=null;stopQuizClock();}page=target;switch(target){case'guide':guidePage();break;
+// 只在特定頁面用到的模組（見 app-core.js ensureModule）：進入該頁才下載，首屏少抓 68KB gzip。
+const MP_ROUTE_MODULES={paperbatch:['classroom'],classroom:['classroom'],classroomRecords:['classroom'],board:['classroom'],paper:['classroom'],papers:['papers'],layout:['papers','layout'],coins:['coins'],ai:['admin'],settings:['admin']};
+async function navigate(target){if(busy)return toast('目前操作正在進行，請等待完成。');if(crStudentTimer){clearInterval(crStudentTimer);crStudentTimer=null;}preserveDraft();if(page==='practice'&&strokes.length&&target!=='practice'&&!lastResult&&await askCancel('尚未提交的手寫內容未保存。確定離開？'))return;beginView();$('#sidebar').classList.remove('open');if(target!=='practice'){assignmentContext=null;mockContext=null;stopQuizClock();}page=target;const needMods=MP_ROUTE_MODULES[target];if(needMods&&needMods.length){try{await Promise.all(needMods.map(ensureModule));}catch(e){if(page===target)$('#main').innerHTML=`<div class="inline-error">${esc(e.message)}</div>`;toast(e.message);return;}if(page!==target)return;}switch(target){case'guide':guidePage();break;
 case'home':dashboardPage();break;case'homework':homeworkPage();break;case'scores':scoreGridPage();break;case'paperbatch':paperBatchPage();break;
 case'classroom':classroomPage();break;case'classroomRecords':classroomRecordsPage();break;case'calendar':calendarPage();break;case'board':leaderboardPage();break;case'mock':mockPage();break;case'contests':contestsPage();break;case'ai':aiConfigPage();break;case'bank':bank();break;case'practice':practice();break;case'import':importPage();break;case'newq':newQuestionPage();break;case'mistakes':recordsPage();break;case'paper':paperGradePage();break;case'layout':paperLayoutPage();break;case'papers':papersPage();break;case'growth':growthPage();break;case'coins':coinsPage();break;case'settings':settingsPage();break;default:bank();}window.scrollTo({top:0,behavior:'instant'});}
 // 切字體／版面後重新渲染目前頁面主體，讓按鈕的 .active 狀態跟得上（不然字體變了、
