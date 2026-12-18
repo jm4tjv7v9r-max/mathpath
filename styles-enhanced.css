@@ -2877,3 +2877,45 @@ html[data-role="student"] .mp-poster-home .mp-feature-icon .poster-source-icon{w
   .restore-card input[type=file]{max-width:100%}
   .settings-panel{padding:16px 14px}
 }
+
+/* ── 學生自主練習遊戲化：僅 .mp-game-*  class，作業／模擬／教師端不受影響 ── */
+.mp-game-entry{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px;padding:16px 18px;border:1px solid var(--student-200);border-radius:18px;background:var(--student-light)}
+.mp-game-entry .eyebrow{color:var(--student);font-size:11px;letter-spacing:.08em}
+.mp-game-entry h2{margin:2px 0 5px;font-size:calc(20px*var(--fs));color:var(--student-dark)}
+.mp-game-entry p{margin:0 0 4px;font-size:calc(13px*var(--fs));color:#5c4b7b;line-height:1.55}
+.mp-game-entry small{font-size:calc(11px*var(--fs));color:#7c6b9a}
+.mp-game-entry button{flex-shrink:0}
+.mp-game-hud{margin-bottom:16px;padding:14px 16px;border:1px solid var(--student-200);border-radius:16px;background:var(--student-light)}
+.mp-game-hud-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.mp-game-level{font-size:calc(14px*var(--fs));font-weight:700;color:var(--student-dark)}
+.mp-game-timer{font-size:calc(12px*var(--fs));color:#6f5f90;font-variant-numeric:tabular-nums}
+.mp-game-bar{height:7px;border-radius:99px;background:#e8e0f5;overflow:hidden}
+.mp-game-bar i{display:block;height:100%;background:var(--student);border-radius:99px;transition:width .25s}
+.mp-game-metrics{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+.mp-game-metrics span{flex:1 1 92px;padding:7px 9px;border-radius:11px;background:#fff;font-size:calc(12px*var(--fs));color:#6a5a88;text-align:center}
+.mp-game-metrics b{color:var(--student-dark);font-size:calc(14px*var(--fs))}
+.mp-game-hints{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:11px}
+.mp-game-hint-label{font-size:calc(11px*var(--fs));color:#6f5f90;margin-right:2px}
+.mp-game-hint{padding:5px 9px;border:1px solid var(--student-200);border-radius:99px;background:#fff;color:#6a5a88;font-size:calc(11px*var(--fs));cursor:pointer}
+.mp-game-hint.open{border-color:var(--warning);background:var(--warning-light);color:#8a5b1c}
+.mp-game-hint-box{margin-top:8px;padding:9px 11px;border-radius:11px;background:var(--warning-light);color:#7a5426;font-size:calc(12px*var(--fs));line-height:1.6}
+.mp-game-feedback{margin-top:14px;padding:13px 15px;border:1px solid var(--warning);border-radius:14px;background:var(--warning-light)}
+.mp-game-feedback.ok{border-color:var(--success);background:var(--success-light)}
+.mp-game-feedback-title{font-size:calc(16px*var(--fs));font-weight:700;color:#8a5b1c}
+.mp-game-feedback.ok .mp-game-feedback-title{color:var(--success)}
+.mp-game-feedback-line{margin:5px 0 10px;font-size:calc(12px*var(--fs));color:#6a5a88}
+.mp-game-feedback-line b{color:var(--student-dark)}
+.mp-game-summary{padding:18px;border:1px solid var(--student-200);border-radius:18px;background:var(--student-light)}
+.mp-game-summary .mp-game-feedback-title{color:var(--student-dark)}
+.mp-game-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:9px;margin:14px 0}
+.mp-game-summary-grid span{padding:10px;border-radius:12px;background:#fff;font-size:calc(12px*var(--fs));color:#6a5a88;text-align:center}
+.mp-game-summary-grid b{display:block;margin-top:3px;font-size:calc(19px*var(--fs));color:var(--student-dark)}
+@media(max-width:640px){
+  .mp-game-entry{align-items:flex-start;flex-direction:column;gap:12px;padding:14px}
+  .mp-game-entry button{width:100%}
+  .mp-game-hud{padding:12px}
+  .mp-game-metrics span{flex:1 1 30%}
+  .mp-game-hint-label{width:100%}
+}
+html[data-role="student"] .mp-poster-result .mp-game-feedback .result-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+html[data-role="student"] .mp-game-practice .section-head #hint-btn,html[data-role="student"] .mp-game-practice .right-panel #hint-btn,html[data-role="student"] .mp-game-practice .right-panel #hint-root{display:none}

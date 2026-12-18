@@ -292,6 +292,14 @@ const bankChips=['全部','代數','函數','數列','不等式','統計概率',
 const categorySection=document.createElement('section');categorySection.className=posterGroupsForStudent?'mp-poster-bank-section':'mp-bank-categories';categorySection.innerHTML=posterGroupsForStudent?`<div class="mp-poster-bank-bar"><label class="search-field">${icon('search')}<input id="poster-bank-search" value="${esc(search)}" placeholder="搜尋題目、知識點..." aria-label="搜尋題目"></label><button class="primary" id="poster-bank-search-btn">${icon('search')}搜尋</button></div><div class="mp-poster-bank-chips">${bankChips.map(label=>`<button type="button" class="mp-poster-bank-chip${posterTopicChip===label?' active':''}" data-bank-chip="${esc(label)}">${label}</button>`).join('')}</div><div class="mp-poster-bank-grid">${categoryCards}</div>`:`<div class="mp-bank-category-head"><div><span class="mp-kicker">SMART QUESTION BANK</span><h2>多層知識分類</h2></div><span class="small-text">共 ${S.questions.length} 題</span></div><div class="mp-bank-category-grid">${categoryCards}</div>`;
 const bankPanel=$('#main .bank-panel');if(bankPanel){const tabs=bankPanel.querySelector('.topic-tabs');bankPanel.insertBefore(categorySection,tabs||$('#question-list'));}
 const bankRoot=$('#main .mp-bank-page');if(bankRoot)bankRoot.classList.toggle('has-topic',posterTopicFilter!==null||topic!=='全部題目'||!!search||!!grade||!!level||!!qtype||sortBy!=='new'||onlyReview);
+// 學生自主練習的遊戲化入口：只對學生顯示；教師題庫／作業／模擬完全不變。
+if(bankRoot&&S.user?.role==='student'){
+  const attempted=new Set((S.attempts||[]).map(a=>a.questionId));
+  const fresh=(S.questions||[]).filter(q=>!attempted.has(q.id)).length;
+  bankRoot.insertAdjacentHTML('afterbegin',`<section class="panel mp-game-entry"><div class="mp-game-entry-copy"><span class="eyebrow">DAILY CHALLENGE</span><h2>今日練習</h2><p>從還沒練過的題目挑一組，五題一關，邊做邊看提示與回饋。</p><small>${fresh} 題未練過 · 資料取自你的真實作答紀錄</small></div><button type="button" class="primary" id="game-start">開始挑戰 ${icon('arrow')}</button></section>`);
+  $('#game-start')?.addEventListener('click',()=>startGameSession());
+}
+
 $$('[data-bank-topic]',categorySection).forEach(b=>b.onclick=()=>{posterTopicFilter=null;posterTopicGroup='';posterTopicChip='全部';topic=b.dataset.bankTopic;subtopic='';currentPage=1;bank();requestAnimationFrame(()=>$('#main .question-list')?.scrollIntoView({behavior:'smooth',block:'start'}));});
 $$('[data-bank-group]',categorySection).forEach(b=>b.onclick=()=>{posterTopicGroup=b.dataset.bankGroup;posterTopicChip='全部';posterTopicFilter=posterTopicGroup;topic='全部題目';subtopic='';currentPage=1;bank();});
 $$('[data-bank-chip]',categorySection).forEach(b=>b.onclick=()=>{posterTopicChip=b.dataset.bankChip;posterTopicGroup='';posterTopicFilter=posterTopicChip==='全部'?null:posterTopicChip;topic='全部題目';subtopic='';currentPage=1;bank();});
