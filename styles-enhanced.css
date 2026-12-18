@@ -2919,3 +2919,27 @@ html[data-role="student"] .mp-poster-home .mp-feature-icon .poster-source-icon{w
 }
 html[data-role="student"] .mp-poster-result .mp-game-feedback .result-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
 html[data-role="student"] .mp-game-practice .section-head #hint-btn,html[data-role="student"] .mp-game-practice .right-panel #hint-btn,html[data-role="student"] .mp-game-practice .right-panel #hint-root{display:none}
+
+/* 自主練習色彩強化：只覆寫 .mp-game-*，作業／模擬／教師端不受影響 */
+.mp-game-entry{border-left:5px solid var(--student);background:linear-gradient(90deg,var(--student-light),var(--teacher-light))}
+.mp-game-bar i{background:linear-gradient(90deg,var(--student),var(--teacher))}
+.mp-game-metrics span:nth-child(1){background:var(--warning-light);border:1px solid var(--warning);color:#8a5b1c}
+.mp-game-metrics span:nth-child(2){background:var(--success-light);border:1px solid var(--success);color:var(--success)}
+.mp-game-metrics span:nth-child(3){background:var(--info-light);border:1px solid var(--info);color:var(--info)}
+.mp-game-metrics b{color:inherit}
+.mp-game-hint[data-game-hint="1"]{background:var(--teacher-light);border-color:var(--teacher-200);color:var(--teacher-dark)}
+.mp-game-hint[data-game-hint="2"]{background:var(--warning-light);border-color:var(--warning);color:#8a5b1c}
+.mp-game-hint[data-game-hint="3"]{background:var(--student-light);border-color:var(--student-200);color:var(--student-dark)}
+.mp-game-hint.open[data-game-hint="1"]{background:var(--teacher-100);border-color:var(--teacher);color:var(--teacher-dark)}
+.mp-game-hint.open[data-game-hint="2"]{background:var(--warning);border-color:var(--warning);color:#fff}
+.mp-game-hint.open[data-game-hint="3"]{background:var(--student);border-color:var(--student-dark);color:#fff}
+.mp-game-hint-box{background:var(--info-light);border-left:3px solid var(--info);color:var(--info)}
+.mp-game-feedback{background:var(--danger-light);border-color:var(--danger)}
+.mp-game-feedback .mp-game-feedback-title{color:var(--danger)}
+.mp-game-feedback.ok{background:var(--success-light);border-color:var(--success)}
+.mp-game-feedback.ok .mp-game-feedback-title{color:var(--success)}
+.mp-game-summary-grid span:nth-child(1){background:var(--success-light);color:var(--success)}
+.mp-game-summary-grid span:nth-child(2){background:var(--warning-light);color:#8a5b1c}
+.mp-game-summary-grid span:nth-child(3){background:var(--info-light);color:var(--info)}
+.mp-game-summary-grid span:nth-child(4){background:var(--student-light);color:var(--student-dark)}
+.mp-game-summary-grid b{color:inherit}
