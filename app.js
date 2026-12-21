@@ -3750,6 +3750,24 @@ function primeDashboardArt(src){
   img.onerror=()=>{if(art.isConnected)art.classList.add('is-art-fallback');}; // 失敗才載入固定底圖
   img.src=src;
 }
+// 首頁 PPT 式數字倒數：把統計數字由 0 數到真實值（prefers-reduced-motion 時跳過）。
+function playHomeIntro(){
+  try{
+    if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const nodes=[...document.querySelectorAll('.mp-home-show .mp-poster-stat strong, .mp-home-show .mp-stat-card strong, .mp-home-show .mp-panel-metric strong')];
+    nodes.forEach(el=>{
+      const tn=[...el.childNodes].find(n=>n.nodeType===3&&/\d/.test(n.nodeValue||''));
+      if(!tn)return;
+      const raw=tn.nodeValue,m=raw.match(/(\d+(?:\.\d+)?)/);
+      if(!m)return;
+      const target=parseFloat(m[1]);if(!isFinite(target)||target===0)return;
+      const dec=(m[1].split('.')[1]||'').length,start=performance.now(),dur=750;
+      const pre=raw.slice(0,m.index),post=raw.slice(m.index+m[1].length);
+      const tick=now=>{const p=Math.min(1,(now-start)/dur),e=1-Math.pow(1-p,3);tn.nodeValue=pre+(target*e).toFixed(dec)+post;if(p<1)requestAnimationFrame(tick);else tn.nodeValue=raw;};
+      requestAnimationFrame(tick);
+    });
+  }catch(e){}
+}
 async function dashboardPage(){
   beginView();page='home';assignmentContext=null;mockContext=null;currentQuestion=null;stopQuizClock();shell();
   const guest=!S.user,teacher=S.user?.role==='teacher';
@@ -3857,7 +3875,7 @@ async function dashboardPage(){
   const displayAssignment=taskList.slice(0,2).map(a=>`<article class="mp-task-row"><span class="mp-task-dot ${a.kind==='quiz'?'quiz':''}"></span><div class="mp-task-main"><strong>${mathText(a.title)}</strong><small>${esc(a.className||'班級作業')} · ${a.questionCount||0} 題 · 截止 ${dateText(a.dueAt)}</small></div><button class="primary mp-task-enter" ${teacher?'data-results':'data-assignment'}="${a.id}">${teacher?'查看':'進入作業'}</button></article>`).join('');
   const assignmentHtml=displayAssignment||`<div class="mp-empty-note">${guest?'登入後查看老師指派的作業與截止時間。':teacher?'目前沒有作業。按「佈置作業」建立第一份。':'目前沒有待完成作業，可以前往題庫或自主練習。'}</div>`;
   const weekHours=(weekMinutes/60).toFixed(1);
-  $('#main').innerHTML=`<div class="mp-dashboard mp-poster-home fade-in">
+  $('#main').innerHTML=`<div class="mp-dashboard mp-poster-home fade-in mp-home-show">
     <section class="mp-primary-area" aria-label="${teacher?'教學工作台':'學習工作台'}">
       <div class="mp-primary-art" role="img" aria-label="${teacher?'教師與校園寵物主題的數學插畫':'培華中學風格校服學生與寵物的數學學習插畫'}" style="--mp-home-bg:url('${heroImage}');--mp-home-fallback:url('${teacher?'/mathpath-teacher-bg.webp?v=20261217a':'/mathpath-dashboard-hero.webp?v=20261208'}')"></div><span class="mp-art-cheer">加油！</span>
       <div class="mp-topline"><div class="mp-greeting"><span class="mp-greeting-avatar${teacher?' is-teacher':''}" style="--mp-avatar-bg:url('${teacher?'/mathpath-teacher-bg.webp?v=20261217a':heroImage}')"><i>${teacher?'師':guest?'訪':'你'}</i>${teacher||guest?'':'<b>lv.2</b>'}</span><div><h1>${esc(greeting)}</h1><p>${teacher?'掌握作業、批閱與班級進度，帶領學生穩步前進。':guest?'訪客預覽 · 登入後開始記錄你的學習。':'今天也要加油學習數學喔！💪'}</p>${guest?'<button class="primary mp-guest-login" data-action="login">登入開始使用 '+icon('arrow')+'</button>':''}</div></div>${guest?'':`<section class="mp-stat-row" aria-label="${teacher?'教學概覽':'學習概覽'}">${statHtml}</section>`}</div>
@@ -3870,6 +3888,7 @@ async function dashboardPage(){
     <section class="mp-bottom-grid"><article class="mp-dashboard-panel mp-retry-panel"><div class="mp-panel-head"><div class="mp-panel-title"><span class="mp-kicker">REVIEW AGAIN</span><h2>${teacher?'待批閱作答':'錯題重練'}</h2></div><button class="mp-panel-link" data-page="mistakes">${teacher?'開啟批閱佇列':'立即重練'} ${icon('arrow')}</button></div><div class="mp-panel-body"><div class="mp-panel-metric"><strong>${teacher?Number(S.pendingReviews||0):wrongQuestions.size}</strong><span>${teacher?'題待批閱':'道錯題'}</span></div></div><p class="mp-panel-note">${teacher?'學生提交後會出現在這裡，批閱完成即回饋。':'答錯或未完全得分的題目會自動收集。'}</p></article><article class="mp-dashboard-panel mp-activity-panel"><div class="mp-panel-head"><div class="mp-panel-title"><span class="mp-kicker">LAST 7 DAYS</span><h2>學習足跡</h2></div><button class="mp-panel-link" data-page="${teacher?'scores':'growth'}">${teacher?'查看成績':'查看足跡'} ${icon('arrow')}</button></div><div class="mp-panel-body"><div class="mp-panel-metric"><strong>${weekHours}</strong><span>小時</span></div>${weekTotal?`<div class="mp-week-chart">${weekChart}</div>`:`<div class="mp-week-empty">${icon('clock')}<span>本週還沒有作答紀錄</span></div>`}</div><p class="mp-panel-note">本週學習時間${weekDelta==null?'':` · ${weekDelta>=0?'↑':'↓'}${Math.abs(weekDelta)}%`}</p></article><article class="mp-dashboard-panel mp-board-panel"><div class="mp-panel-head"><div class="mp-panel-title"><span class="mp-kicker">LEADERBOARD</span><h2>${teacher?'教學班級':'競賽排行榜'}</h2></div><button class="mp-panel-link" data-page="${teacher?'scores':'board'}">${teacher?'查看班級':'查看排行'} ${icon('arrow')}</button></div><div class="mp-panel-body">${teacher?classesHtml:leaderboardHtml}</div><p class="mp-panel-note">${teacher?'班級與學生人數即時更新。':'每月按累計得分更新名次。'}</p></article></section>
   </div>`;
   primeDashboardArt(heroImage);
+  playHomeIntro();
 }
 async function homeworkPage(){beginView();page='homework';assignmentContext=null;mockContext=null;currentQuestion=null;stopQuizClock();shell();const target=viewTarget();const teacher=S.user?.role==='teacher';$('#main').innerHTML=heading('ASSIGN · REVIEW · GROW',teacher?'作業與成績':'我的作業',teacher?'把每次作業，轉化為可跟進的學習回饋。':'領取作業，寫下思考，每次提交都有下一步建議。');if(!S.user){$('#main').innerHTML+=`<div class="lp-wrap">
   <section class="lp-left">
