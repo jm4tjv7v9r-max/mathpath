@@ -243,3 +243,29 @@ function ensureModule(name){
   });
   return MP_LAZY_LOADED[name];
 }
+
+// 全站小彩帶：答對／完成關卡時的即時回饋；prefers-reduced-motion 時不做。
+function celebrate(kind, el){
+  try{
+    if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const host=document.createElement('div');host.className='mp-fx-confetti';
+    const r=el&&el.getBoundingClientRect?el.getBoundingClientRect():null;
+    const cx=r?r.left+r.width/2:innerWidth/2, cy=r?r.top+r.height/2:innerHeight/2;
+    const colors=['var(--student)','var(--teacher)','var(--warning)','var(--success)','var(--info)','#e35d8a','#f0b429'];
+    const n=kind==='big'?46:22;
+    for(let i=0;i<n;i++){
+      const s=document.createElement('i');
+      const a=Math.random()*Math.PI*2, d=60+Math.random()*(kind==='big'?200:150);
+      s.style.left=cx+'px';s.style.top=cy+'px';
+      s.style.setProperty('--dx',Math.cos(a)*d+'px');
+      s.style.setProperty('--dy',(Math.sin(a)*d-30)+'px');
+      s.style.setProperty('--rot',(Math.random()*720-360)+'deg');
+      s.style.background=colors[i%colors.length];
+      s.style.width=(6+Math.random()*6)+'px';s.style.height=(8+Math.random()*8)+'px';
+      s.style.animationDelay=(Math.random()*.12)+'s';
+      host.appendChild(s);
+    }
+    document.body.appendChild(host);
+    setTimeout(()=>host.remove(),1300);
+  }catch(e){}
+}
