@@ -3106,3 +3106,61 @@ html[data-role] .mp-poster-home .mp-poster-stats .mp-poster-stat strong small{fo
   html[data-role] .mp-poster-home .mp-poster-stats .mp-poster-stat strong{font-size:24px}
   html[data-role] .mp-poster-home .mp-poster-stats .mp-poster-stat strong small{font-size:11.5px}
 }
+
+/* 首頁中／下排面板：全部文字放大（參考功能卡與統計卡的新字級），面板高度改為自適應避免裁字 */
+html[data-role] .mp-poster-home .mp-middle-grid,html[data-role] .mp-poster-home .mp-bottom-grid{height:auto}
+html[data-role] .mp-poster-home .mp-dashboard-panel .mp-section-heading h2,html[data-role] .mp-poster-home .mp-panel-title h2{font-size:19px;line-height:1.25}
+html[data-role] .mp-poster-home .mp-dashboard-panel .mp-kicker,html[data-role] .mp-poster-home .mp-panel-title .mp-kicker{font-size:11px}
+html[data-role] .mp-poster-home .mp-dashboard-panel .text-button,html[data-role] .mp-poster-home .mp-panel-link{font-size:14px}
+html[data-role] .mp-poster-home .mp-panel-link .icon{width:15px;height:15px}
+html[data-role] .mp-poster-home .mp-panel-metric strong{font-size:36px}
+html[data-role] .mp-poster-home .mp-panel-metric span{font-size:16px}
+html[data-role] .mp-poster-home .mp-panel-note{font-size:13.5px;line-height:1.45}
+html[data-role] .mp-poster-home .mp-challenge-panel p{font-size:13.5px;line-height:1.5;max-width:270px}
+html[data-role] .mp-poster-home .mp-challenge-panel>.primary{font-size:13px;min-height:36px;padding:8px 14px}
+html[data-role] .mp-poster-home .mp-task-main strong{font-size:15px}
+html[data-role] .mp-poster-home .mp-task-main small{font-size:12.5px}
+html[data-role] .mp-poster-home .mp-task-row>.badge{font-size:11px;padding:3px 7px}
+html[data-role] .mp-poster-home .mp-task-row>button{font-size:12px;padding:6px 12px}
+html[data-role] .mp-poster-home .mp-task-note{font-size:13px}
+html[data-role] .mp-poster-home .mp-week-total{font-size:22px}
+html[data-role] .mp-poster-home .mp-week-total small{font-size:11px}
+html[data-role] .mp-poster-home .mp-week-day span,html[data-role] .mp-poster-home .mp-activity-note{font-size:11.5px}
+html[data-role] .mp-poster-home .mp-week-empty{font-size:13px}
+html[data-role] .mp-poster-home .mp-retry-panel>p{font-size:13px;line-height:1.5}
+html[data-role] .mp-poster-home .mp-board-panel .mp-board-own{font-size:15px}
+html[data-role] .mp-poster-home .mp-board-panel .mp-board-own small{font-size:13px}
+html[data-role] .mp-poster-home .mp-class-row strong{font-size:13.5px}
+html[data-role] .mp-poster-home .mp-class-row small{font-size:12.5px}
+html[data-role] .mp-poster-home .mp-class-row .icon{width:16px;height:16px}
+html[data-role] .mp-poster-home .mp-own-rank{font-size:12px}
+html[data-role] .mp-poster-home .mp-own-rank strong{font-size:15px}
+html[data-role] .mp-poster-home .mp-rank-medal{width:22px;height:22px;font-size:11.5px}
+html[data-role] .mp-poster-home .mp-rank-row strong{font-size:13px}
+html[data-role] .mp-poster-home .mp-rank-row strong small{font-size:11px}
+html[data-role] .mp-poster-home .mp-rank-row>span:last-child{font-size:12.5px}
+html[data-role] .mp-poster-home .mp-empty-note{font-size:12.5px}
+html[data-role] .mp-poster-home .mp-topic-row strong{font-size:12px}
+html[data-role] .mp-poster-home .mp-topic-row span{font-size:11px}
+html[data-role] .mp-poster-home .mp-ring small{font-size:9px}
+@media(max-width:740px){
+  html[data-role] .mp-poster-home .mp-dashboard-panel .mp-section-heading h2,html[data-role] .mp-poster-home .mp-panel-title h2{font-size:17px}
+  html[data-role] .mp-poster-home .mp-panel-metric strong{font-size:30px}
+  html[data-role] .mp-poster-home .mp-panel-metric span{font-size:14px}
+  html[data-role] .mp-poster-home .mp-panel-note{font-size:12.5px}
+  html[data-role] .mp-poster-home .mp-challenge-panel p{font-size:12.5px}
+  html[data-role] .mp-poster-home .mp-task-main strong{font-size:13.5px}
+  html[data-role] .mp-poster-home .mp-task-main small{font-size:11.5px}
+  html[data-role] .mp-poster-home .mp-task-note{font-size:12px}
+  html[data-role] .mp-poster-home .mp-week-day span,html[data-role] .mp-poster-home .mp-activity-note{font-size:10.5px}
+  html[data-role] .mp-poster-home .mp-class-row strong{font-size:12.5px}
+  html[data-role] .mp-poster-home .mp-class-row small{font-size:11.5px}
+  html[data-role] .mp-poster-home .mp-panel-link,html[data-role] .mp-poster-home .mp-dashboard-panel .text-button{font-size:13px}
+}
+@media(max-width:420px){
+  html[data-role] .mp-poster-home .mp-dashboard-panel .mp-section-heading h2,html[data-role] .mp-poster-home .mp-panel-title h2{font-size:16px}
+  html[data-role] .mp-poster-home .mp-panel-metric strong{font-size:28px}
+  html[data-role] .mp-poster-home .mp-panel-note{font-size:12px}
+  html[data-role] .mp-poster-home .mp-task-main strong{font-size:13px}
+  html[data-role] .mp-poster-home .mp-task-main small{font-size:11px}
+}
