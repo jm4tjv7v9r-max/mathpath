@@ -3239,3 +3239,23 @@ html[data-role] .mp-poster-home .mp-teacher-summary .secondary{font-size:16px!im
   html[data-role] .mp-poster-home .mp-teacher-summary p strong{font-size:16px!important}
   html[data-role] .mp-poster-home .mp-teacher-summary .secondary{font-size:15px!important}
 }
+
+/* 首頁「學習足跡」週柱狀圖：由左至右逐項升高，標籤同步淡入 */
+@keyframes mpWeekRise{0%{transform:scaleY(0);opacity:.35}70%{transform:scaleY(1.07);opacity:1}100%{transform:scaleY(1);opacity:1}}
+@keyframes mpWeekLabelIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+html[data-role] .mp-poster-home .mp-week-chart .mp-week-bar-wrap i{transform-origin:bottom;animation:mpWeekRise .62s cubic-bezier(.2,.85,.25,1.15) backwards}
+html[data-role] .mp-poster-home .mp-week-chart .mp-week-day:nth-child(1) i{animation-delay:.10s}
+html[data-role] .mp-poster-home .mp-week-chart .mp-week-day:nth-child(2) i{animation-delay:.20s}
+html[data-role] .mp-poster-home .mp-week-chart .mp-week-day:nth-child(3) i{animation-delay:.30s}
+html[data-role] .mp-poster-home .mp-week-chart .mp-week-day:nth-child(4) i{animation-delay:.40s}
+html[data-role] .mp-poster-home .mp-week-chart .mp-week-day:nth-child(5) i{animation-delay:.50s}
+html[data-role] .mp-poster-home .mp-week-chart .mp-week-day:nth-child(6) i{animation-delay:.60s}
+html[data-role] .mp-poster-home .mp-week-chart .mp-week-day:nth-child(7) i{animation-delay:.70s}
+html[data-role] .mp-poster-home .mp-week-chart .mp-week-day span{animation:mpWeekLabelIn .38s ease backwards}
+html[data-role] .mp-poster-home .mp-week-chart .mp-week-day:nth-child(1) span{animation-delay:.16s}
+html[data-role] .mp-poster-home .mp-week-chart .mp-week-day:nth-child(2) span{animation-delay:.26s}
+html[data-role] .mp-poster-home .mp-week-chart .mp-week-day:nth-child(3) span{animation-delay:.36s}
+html[data-role] .mp-poster-home .mp-week-chart .mp-week-day:nth-child(4) span{animation-delay:.46s}
+html[data-role] .mp-poster-home .mp-week-chart .mp-week-day:nth-child(5) span{animation-delay:.56s}
+html[data-role] .mp-poster-home .mp-week-chart .mp-week-day:nth-child(6) span{animation-delay:.66s}
+html[data-role] .mp-poster-home .mp-week-chart .mp-week-day:nth-child(7) span{animation-delay:.76s}
