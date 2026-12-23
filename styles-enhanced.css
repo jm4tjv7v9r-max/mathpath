@@ -3165,3 +3165,35 @@ html[data-role] .mp-poster-home .mp-ring small{font-size:9px}
   html[data-role] .mp-poster-home .mp-task-main small{font-size:11px}
 }
 html[data-role] .mp-poster-home .mp-week-day span{white-space:nowrap}
+
+/* 首頁面板所有淺灰色小字再加大（覆蓋先前的 !important 與窄螢幕壓縮規則） */
+html[data-role] .mp-poster-home .mp-panel-note{font-size:16px!important;line-height:1.5!important}
+html[data-role] .mp-poster-home .mp-challenge-panel p,html[data-role] .mp-poster-home .mp-challenge-note{font-size:15.5px!important;line-height:1.5!important;max-width:300px}
+html[data-role] .mp-poster-home .mp-task-main small{font-size:15px!important;line-height:1.4}
+html[data-role] .mp-poster-home .mp-task-note{font-size:15px!important}
+html[data-role] .mp-poster-home .mp-week-day span,html[data-role] .mp-poster-home .mp-activity-note{font-size:14px!important}
+html[data-role] .mp-poster-home .mp-week-empty{font-size:15.5px!important}
+html[data-role] .mp-poster-home .mp-class-row small{font-size:15px!important}
+html[data-role] .mp-poster-home .mp-class-row strong{font-size:15.5px!important}
+html[data-role] .mp-poster-home .mp-empty-note{font-size:15px!important}
+html[data-role] .mp-poster-home .mp-retry-panel>p{font-size:15.5px!important}
+html[data-role] .mp-poster-home .mp-board-panel .mp-board-own small{font-size:15px!important}
+html[data-role] .mp-poster-home .mp-topic-row span{font-size:14px!important}
+html[data-role] .mp-poster-home .mp-own-rank{font-size:14px!important}
+html[data-role] .mp-poster-home .mp-rank-row>span:last-child{font-size:14px!important}
+html[data-role] .mp-poster-home .mp-task-row>button{font-size:13.5px!important;padding:7px 13px!important}
+html[data-role] .mp-poster-home .mp-task-row>.badge{font-size:12px!important}
+html[data-role] .mp-poster-home .mp-panel-metric span{font-size:18px!important}
+@media(max-width:740px){
+  html[data-role] .mp-poster-home .mp-panel-note{font-size:14.5px!important}
+  html[data-role] .mp-poster-home .mp-challenge-panel p,html[data-role] .mp-poster-home .mp-challenge-note{font-size:14px!important}
+  html[data-role] .mp-poster-home .mp-task-main small{font-size:14px!important}
+  html[data-role] .mp-poster-home .mp-task-note{font-size:14px!important}
+  html[data-role] .mp-poster-home .mp-week-day span,html[data-role] .mp-poster-home .mp-activity-note{font-size:12.5px!important}
+  html[data-role] .mp-poster-home .mp-class-row small{font-size:13.5px!important}
+  html[data-role] .mp-poster-home .mp-class-row strong{font-size:14px!important}
+  html[data-role] .mp-poster-home .mp-empty-note{font-size:14px!important}
+  html[data-role] .mp-poster-home .mp-retry-panel>p{font-size:14px!important}
+  html[data-role] .mp-poster-home .mp-panel-metric span{font-size:16px!important}
+  html[data-role] .mp-poster-home .mp-task-row>button{font-size:13px!important}
+}
