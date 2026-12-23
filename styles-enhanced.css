@@ -3197,3 +3197,10 @@ html[data-role] .mp-poster-home .mp-panel-metric span{font-size:18px!important}
   html[data-role] .mp-poster-home .mp-panel-metric span{font-size:16px!important}
   html[data-role] .mp-poster-home .mp-task-row>button{font-size:13px!important}
 }
+
+/* 側欄第二層選單字體加大（與第一層相稱；只影響 .nav-item.child） */
+@media(min-width:741px){
+  html[data-role] .sidebar .nav-item.child{font-size:15px;font-weight:500;min-height:38px;padding:8px 8px 8px 18px}
+  html[data-role] .sidebar .nav-item.child>.icon{width:17px;height:17px}
+  html[data-role] .sidebar .nav-item.child .count{font-size:12px;padding:2px 7px}
+}
