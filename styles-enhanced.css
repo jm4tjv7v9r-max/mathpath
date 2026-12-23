@@ -3164,3 +3164,4 @@ html[data-role] .mp-poster-home .mp-ring small{font-size:9px}
   html[data-role] .mp-poster-home .mp-task-main strong{font-size:13px}
   html[data-role] .mp-poster-home .mp-task-main small{font-size:11px}
 }
+html[data-role] .mp-poster-home .mp-week-day span{white-space:nowrap}
