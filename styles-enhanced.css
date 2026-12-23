@@ -3292,3 +3292,13 @@ html[data-role] .mp-bank-category .mp-feature-arrow .icon{width:14px!important;h
   html[data-role] .mp-bank-category-copy strong{font-size:14px!important}
   html[data-role] .mp-bank-category-copy small{font-size:12px!important}
 }
+
+/* 佈置作業：解題方式改為橫向排列並放大字體 */
+.mode-checks{flex-direction:row!important;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:10px 24px;margin:6px 0 8px;width:auto!important;max-width:100%}
+html[data-role] .mode-checks .checkbox-line{display:inline-flex;align-items:center;gap:9px;margin:0;font-size:calc(18px*var(--fs))!important;font-weight:600;color:#4c3a66;line-height:1.4}
+html[data-role] .mode-checks .checkbox-line input{width:20px!important;height:20px;margin-top:0;flex:0 0 auto;accent-color:var(--accent)}
+@media(max-width:640px){
+  .mode-checks{gap:10px 8px!important}
+  html[data-role] .mode-checks .checkbox-line{gap:4px;font-size:calc(15px*var(--fs))!important}
+  html[data-role] .mode-checks .checkbox-line input{width:17px!important;height:17px!important}
+}

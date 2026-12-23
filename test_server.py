@@ -1449,6 +1449,36 @@ class APITests(unittest.TestCase):
         self.app.ai.configured = False
         self.request('POST', '/api/questions/ai-generate', payload, cookie=self.teacher, expect=409)
 
+    def test_ai_generate_avoids_duplicate_questions(self):
+        """AI 批次出題：avoid 清單會帶進提示、格式錯誤被擋掉，題目真的進題庫。"""
+        canned = {'title': '新題A', 'content': '內容A', 'options': [], 'answer': '2',
+                  'steps': [], 'analysis': '', 'rubric': []}
+        payload = {'topic': '數與數系', 'subtopic': '正數與負數', 'grade': '中三', 'level': 1,
+                   'qtype': '解答題', 'points': 5, 'brief': '用生活情境',
+                   'avoid': ['題目一', '題目二', '題目二']}
+        self.app.ai.configured = True
+        seen = {}
+
+        def fake_call(instruction, payload=None, **kwargs):
+            seen['instruction'] = instruction
+            seen['payload'] = payload
+            return dict(canned)
+
+        with patch.object(self.app.ai, 'call', side_effect=fake_call) as ai:
+            _, body, _ = self.request('POST', '/api/questions/ai-generate', payload,
+                                      cookie=self.teacher, expect=200)
+        self.assertEqual(body['title'], '新題A')
+        self.assertIn('題目一', seen['instruction'], 'avoid 清單要寫進提示詞')
+        self.assertIn('題目二', seen['instruction'])
+        self.assertEqual(seen['payload']['request']['avoid'], ['題目一', '題目二'], 'avoid 要去重')
+        # avoid 必須是文字清單，且不超過 20 項
+        self.request('POST', '/api/questions/ai-generate', dict(payload, avoid='不是清單'),
+                     cookie=self.teacher, expect=400)
+        self.request('POST', '/api/questions/ai-generate', dict(payload, avoid=['x'] * 25),
+                     cookie=self.teacher, expect=400)
+        self.request('POST', '/api/questions/ai-generate', dict(payload, avoid=[123]),
+                     cookie=self.teacher, expect=400)
+
     def test_coins_from_scores_daily_login_and_teacher_grant(self):
         """金幣：分數 1:1（小數向下取整）、每日登入 +10（同日不重複）、教師可獎勵 10／20／50。"""
         # setUp 已登入過學生一次 → 今天已領每日 +10

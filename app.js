@@ -4139,41 +4139,54 @@ function createAssignmentModal(){if(!HW.classes.length)return createClassModal()
     const btn=$('#assign-gen-btn'),status=$('#assign-gen-status');
     if(btn)btn.disabled=true;
     if(status)status.textContent=`正在生成第 1 / ${count} 題…`;
-    let ok=0;
+    const normText=t=>String(t||'').replace(/\s+/g,'').replace(/[，。、；：？！,.;:?!（）()【】\[\]$\\]/g,'').toLowerCase();
+    const seenTitles=new Set(qs.map(q=>normText(q.title)).filter(Boolean));
+    const seenKeys=new Set();
+    const avoid=[];
+    const addAvoid=t=>{const v=String(t||'').trim().slice(0,160);if(v&&!avoid.includes(v)&&avoid.length<20)avoid.push(v);};
+    qs.filter(q=>q.source==='AI 生成').slice(0,12).forEach(q=>addAvoid(q.title));
+    [...pickState.picked].forEach(id=>{const q=qById.get(id);if(q)addAvoid(q.title);});
+    let ok=0,skipped=0;
     for(let i=1;i<=count;i++){
-      try{
-        const r=await api('/api/questions/ai-generate',{
-          topic,subtopic,grade,level,qtype,points,
-          brief:brief?`${brief}（這是本份作業第 ${i} 題）`:'',
-          consentExternal:S.ai.mode==='external'});
-        if(r.title){
-          // 生成後需入題庫才能佈置 → 直接建立題目（AI 生成已核對內容，來源標「AI 生成」）。
-          const created=await api('/api/questions/import',{dedupe:false,questions:[{
-            title:r.title,content:r.content,topic,subtopic,grade,level,qtype,
-            points,answer:r.answer,steps:r.steps||[],analysis:r.analysis||'',
-            options:r.options||[],rubric:r.rubric||[],tags:['AI 生成作業題'],source:'AI 生成'}]});
+      let saved=false;
+      for(let attempt=1;attempt<=2&&!saved;attempt++){
+        try{
+          const ask=await api('/api/questions/ai-generate',{
+            topic,subtopic,grade,level,qtype,points,
+            brief:(brief?`${brief}（這是本份作業第 ${i} 題）`:`這是本份作業第 ${i} 題`)+(attempt>1?'；上一題與已有題目重複，請換一組完全不同的數字、情境與問法':''),
+            avoid:avoid.slice(0,20),
+            consentExternal:S.ai.mode==='external'});
+          if(!ask.title)continue;
+          const tKey=normText(ask.title),cKey=normText(ask.content).slice(0,160),key=tKey+'|'+cKey;
+          if(seenTitles.has(tKey)||seenKeys.has(key)){addAvoid(ask.title);if(attempt<2)continue;break;}
+          // 生成後需入題庫才能佈置 → 直接建立題目（伺服器 dedupe 會再擋一次完全相同的題目）。
+          const created=await api('/api/questions/import',{dedupe:true,questions:[{
+            title:ask.title,content:ask.content,topic,subtopic,grade,level,qtype,
+            points,answer:ask.answer,steps:ask.steps||[],analysis:ask.analysis||'',
+            options:ask.options||[],rubric:ask.rubric||[],tags:['AI 生成作業題'],source:'AI 生成'}]});
           const qid=created.questions&&created.questions[0]?.id;
-          if(qid){
-            pickState.picked.add(qid);ok++;
-            // 把新題加進可選清單（讓老師能再次看到／選它）。
-            const newQ={id:qid,title:r.title,content:r.content,topic,subtopic,grade,level,qtype,
-              points,answer:r.answer,steps:r.steps||[],analysis:r.analysis||'',options:r.options||[],
-              rubric:r.rubric||[],tags:['AI 生成作業題'],source:'AI 生成'};
-            qs.unshift(newQ);qById.set(qid,newQ);
-            pickTopics=[...new Set(qs.map(q=>q.topic))].sort();
-            const pt=$('#assign-gen-topic'),pt2=$('#pick-topic');
-            if(pt&&!pt.querySelector(`option[value="${CSS.escape(topic)}"]`)){
-              pt.insertAdjacentHTML('beforeend',`<option value="${esc(topic)}">${esc(topic)}</option>`);}
-            if(pt2&&!pt2.querySelector(`option[value="${CSS.escape(topic)}"]`)){
-              pt2.insertAdjacentHTML('beforeend',`<option value="${esc(topic)}">${esc(topic)}（${pickCount(topic)} 題）</option>`);}
-          }
-        }
-      }catch(err){toast(`第 ${i} 題生成失敗：${err.message}`);}
+          if(!qid){addAvoid(ask.title);if(attempt<2)continue;break;}
+          seenTitles.add(tKey);seenKeys.add(key);addAvoid(ask.title);
+          pickState.picked.add(qid);ok++;saved=true;
+          // 把新題加進可選清單（讓老師能再次看到／選它）。
+          const newQ={id:qid,title:ask.title,content:ask.content,topic,subtopic,grade,level,qtype,
+            points,answer:ask.answer,steps:ask.steps||[],analysis:ask.analysis||'',options:ask.options||[],
+            rubric:ask.rubric||[],tags:['AI 生成作業題'],source:'AI 生成'};
+          qs.unshift(newQ);qById.set(qid,newQ);
+          pickTopics=[...new Set(qs.map(q=>q.topic))].sort();
+          const pt=$('#assign-gen-topic'),pt2=$('#pick-topic');
+          if(pt&&!pt.querySelector(`option[value="${CSS.escape(topic)}"]`)){
+            pt.insertAdjacentHTML('beforeend',`<option value="${esc(topic)}">${esc(topic)}</option>`);}
+          if(pt2&&!pt2.querySelector(`option[value="${CSS.escape(topic)}"]`)){
+            pt2.insertAdjacentHTML('beforeend',`<option value="${esc(topic)}">${esc(topic)}（${pickCount(topic)} 題）</option>`);}
+        }catch(err){if(attempt===2)toast(`第 ${i} 題生成失敗：${err.message}`);}
+      }
+      if(!saved)skipped++;
       if(status)status.textContent=ok<count?`已生成 ${ok} / ${count} 題，正在繼續…`:`已生成 ${ok} 題，加入已選清單。`;
     }
     genState.busy=false;
     if(btn)btn.disabled=false;
-    if(status)status.textContent=ok?`✅ 已生成 ${ok} 題並加入已選清單（共 ${pickState.picked.size} 題）。`:'未能生成任何題目。';
+    if(status)status.textContent=ok?`✅ 已生成 ${ok} 題並加入已選清單（共 ${pickState.picked.size} 題）。${skipped?`另有 ${skipped} 題因重複或失敗已略過。`:''}`:(skipped?'未能生成新題目（全部與現有題目重複或生成失敗）。':'未能生成任何題目。');
     renderPickList();renderPickCount();renderPickedChips();
     // 回到題庫頁刷新題庫列表
     await refresh().catch(()=>{});

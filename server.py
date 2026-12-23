@@ -2337,6 +2337,18 @@ def ai_question_draft(app, body):
     qtype = body.get('qtype') if body.get('qtype') in QTYPES else '解答題'
     points = number(body['points'], '分值', 1, 100, True) if 'points' in body else 5
     brief = text(body.get('brief', ''), '出題要求', 600, empty=True)
+    raw_avoid = body.get('avoid', [])
+    if raw_avoid is None:
+        raw_avoid = []
+    if not isinstance(raw_avoid, list) or len(raw_avoid) > 20:
+        fail(400, 'avoid 必須是最多 20 項的文字清單。')
+    avoid = []
+    for item in raw_avoid:
+        if not isinstance(item, str):
+            fail(400, 'avoid 必須是文字清單。')
+        cleaned = item.strip()[:160]
+        if cleaned and cleaned not in avoid:
+            avoid.append(cleaned)
     app.ai.consent(body.get('consentExternal'))
     objective = qtype in OBJECTIVE_QTYPES
     instruction = (
@@ -2344,6 +2356,7 @@ def ai_question_draft(app, body):
         f'年級：{grade}；知識分類：{topic}；子分類：{subtopic or "（不限）"}；'
         f'難度：{LEVEL_NAMES[level]}；題型：{qtype}；分值：{points} 分。'
         + (f'老師的額外要求：{brief}。' if brief else '')
+        + (f'不可與下列已有題目重複（標題、數字、情境與問法都要不同）：{"｜".join(avoid)}。' if avoid else '')
         + '返回 {title:str,content:str,options:[str],answer:str,steps:[str],analysis:str,'
         'rubric:[{label:str,percent:number}]}。'
         'title：15 字以內的中文短標題，說明考什麼。'
@@ -2363,7 +2376,8 @@ def ai_question_draft(app, body):
     )
     result = app.ai.call(instruction, {'request': {'grade': grade, 'topic': topic, 'subtopic': subtopic,
                                                    'level': LEVEL_NAMES[level], 'qtype': qtype,
-                                                   'points': points, 'brief': brief}})
+                                                   'points': points, 'brief': brief,
+                                                   'avoid': avoid}})
     if not isinstance(result, dict):
         fail(502, 'AI 沒有回傳可用的題目；請調整出題要求後重試。')
     raw_title = result.get('title')
@@ -10354,7 +10368,7 @@ class Application:
             # 教師：只給分類、年級、難度與題型，請 AI 出一整道新題（含選項、答案、詳解）。
             self.teacher(user)
             fields(body, ('topic', 'subtopic', 'grade', 'level', 'qtype', 'points', 'brief',
-                          'consentExternal'), ())
+                          'avoid', 'consentExternal'), ())
             if 'consentExternal' in body and type(body['consentExternal']) is not bool:
                 fail(400, '外部上傳同意必須是布林值。')
             return ai_question_draft(self, body), headers
