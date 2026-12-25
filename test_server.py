@@ -591,6 +591,8 @@ class APITests(unittest.TestCase):
         # HTTP 白名單允許新模組與場景查詢
         self.assertTrue(server.query_allowed('/app-campus.js', '?v=1'))
         self.assertTrue(server.query_allowed('/campus.css', '?v=1'))
+        self.assertTrue(server.query_allowed('/campus-bg-gate.webp', '?v=1'))
+        self.assertEqual(len(server.CAMPUS_BG_FILES), 11)
         self.assertTrue(server.query_allowed('/api/campus', '?scene=gate'))
 
     def test_competition_topic_exists_with_subtopics(self):
