@@ -43,6 +43,29 @@ const CAMPUS_SCENE_DEFS = {
 };
 const CAMPUS_BG_IMAGES = {};
 const CAMPUS_SPRITES = {hero:null, npc:null, heroWalk:null, npcWalk:null};
+// NPC 巡邏走道（座標以格計，避開課桌／黑板和樓梯）；所有客戶端用同一時間計算，位置一致。
+const CAMPUS_PATROLS = {
+  gate:   [{axis:'x', a:3.4, b:16.6, fixed:9.6}, {axis:'x', a:3.4, b:16.6, fixed:6.5}],
+  lobby:  [{axis:'x', a:3.4, b:14.6, fixed:9.6}, {axis:'x', a:3.4, b:14.6, fixed:6.4},
+           {axis:'y', a:4.4, b:9.6, fixed:3.4}],
+  canteen:[{axis:'x', a:3.4, b:16.6, fixed:9.6}, {axis:'x', a:3.4, b:16.6, fixed:4.4},
+           {axis:'y', a:4.4, b:9.6, fixed:16.6}],
+  hall2:  [{axis:'x', a:4.4, b:14.6, fixed:9.6}, {axis:'x', a:4.4, b:14.6, fixed:6.5}],
+  hall3:  [{axis:'x', a:4.4, b:14.6, fixed:9.6}, {axis:'x', a:4.4, b:14.6, fixed:6.5}],
+  class1: [{axis:'x', a:3.4, b:16.6, fixed:9.7}, {axis:'x', a:3.6, b:16.4, fixed:4.4},
+           {axis:'y', a:4.4, b:9.7, fixed:3.4}, {axis:'y', a:4.4, b:9.7, fixed:16.6}],
+  math:   [{axis:'x', a:3.4, b:16.6, fixed:9.7}, {axis:'x', a:3.6, b:16.4, fixed:4.4},
+           {axis:'y', a:4.4, b:9.7, fixed:3.4}, {axis:'y', a:4.4, b:9.7, fixed:16.6}],
+  library:[{axis:'x', a:3.4, b:16.6, fixed:9.7}, {axis:'x', a:3.6, b:16.4, fixed:4.4},
+           {axis:'y', a:4.4, b:9.7, fixed:3.4}, {axis:'y', a:4.4, b:9.7, fixed:16.6}],
+  lab:    [{axis:'x', a:3.4, b:16.6, fixed:9.7}, {axis:'x', a:3.6, b:16.4, fixed:4.4},
+           {axis:'y', a:4.4, b:9.7, fixed:3.4}, {axis:'y', a:4.4, b:9.7, fixed:16.6}],
+  art:    [{axis:'x', a:3.4, b:16.6, fixed:9.7}, {axis:'x', a:3.6, b:16.4, fixed:4.4},
+           {axis:'y', a:4.4, b:9.7, fixed:3.4}, {axis:'y', a:4.4, b:9.7, fixed:16.6}],
+  music:  [{axis:'x', a:3.4, b:16.6, fixed:9.7}, {axis:'x', a:3.6, b:16.4, fixed:4.4},
+           {axis:'y', a:4.4, b:9.7, fixed:3.4}, {axis:'y', a:4.4, b:9.7, fixed:16.6}],
+};
+const CAMPUS_PATROL_DEFAULT = [{axis:'x', a:3.6, b:16.4, fixed:9.6}];
 const CAMPUS_HAIR_COLORS = {
   dark:'#3b3048', brown:'#6b4734', blonde:'#e2c05a', black:'#24222e', auburn:'#8c4b34', navy:'#344a78'
 };
@@ -288,9 +311,37 @@ function campusNearby(){
   }
   return best;
 }
+function campusHash(s){
+  let h=0;for(let i=0;i<String(s||'').length;i++)h=(h*31+String(s).charCodeAt(i))>>>0;return h;
+}
+function campusNpcWalk(npc,t){
+  const lanes=CAMPUS_PATROLS[npc.scene]||CAMPUS_PATROL_DEFAULT;
+  const h=campusHash(npc.id);
+  const lane=lanes[h%lanes.length];
+  const speed=24+(h%4)*4;                    // 每秒 24–36 像素，慢行唔會太急
+  const span=(lane.b-lane.a)*CAMPUS_TILE;
+  const leg=span/speed, pause=0.65;
+  const cycle=2*(leg+pause);
+  const offset=(h%97)*0.37;                  // 各 NPC 錯開起步時間
+  const p=((t/1000+offset)%cycle+cycle)%cycle;
+  let dist,forward,moving=true;
+  if(p<leg){dist=p*speed;forward=true;}
+  else if(p<leg+pause){dist=span;forward=true;moving=false;}
+  else if(p<2*leg+pause){dist=span-(p-leg-pause)*speed;forward=false;}
+  else{dist=0;forward=false;moving=false;}
+  const movingCoord=lane.a*CAMPUS_TILE+16+dist;
+  const fixedCoord=lane.fixed*CAMPUS_TILE+16;
+  const x=lane.axis==='y'?fixedCoord:movingCoord;
+  const y=lane.axis==='y'?movingCoord:fixedCoord;
+  const face=lane.axis==='y'?(forward?'down':'up'):(forward?'right':'left');
+  const frame=moving?Math.floor(t/210)%2:0;
+  return {x,y,face,frame,walking:moving};
+}
 function campusActors(){
+  const t=Date.now();
   const npcs=(campus.npcs||[]).filter(n=>n.scene===campus.scene)
-    .map(n=>({...n,x:n.x*CAMPUS_TILE+16,y:n.y*CAMPUS_TILE+16,isNpc:true}));
+    .map(n=>{const w=campusNpcWalk(n,t);return {...n,x:w.x,y:w.y,face:w.face,
+      gaitFrame:w.frame,walking:w.walking,isNpc:true};});
   const others=(campus.online||[]).filter(o=>o.scene===campus.scene&&o.userId!==S.user.id)
     .map(o=>({...o,sprite:o.sprite||0,x:o.x*CAMPUS_TILE+16,y:o.y*CAMPUS_TILE+16,isPlayer:true,
       hair:'long',hairColor:'brown',bottom:'skirt',bag:'navy',accessory:'none',mood:'happy'}));
@@ -364,6 +415,14 @@ function campusDrawSprite(ctx,cx,footY,spec,dir,frame,scale=1,walking=false){
   ctx.fillStyle='rgba(30,22,48,.30)';
   ctx.fillRect(Math.round(cx-10*scale),Math.round(footY-3),Math.round(20*scale),Math.round(4*scale));
   const ready=im=>im&&im.complete&&im.naturalWidth;
+  const drawNpc=(im,sx)=>{
+    if(spec&&spec.isNpc&&dir==='left'){
+      ctx.save();ctx.translate(Math.round(cx),0);ctx.scale(-1,1);
+      ctx.drawImage(im,sx,0,64,96,-w/2,dy,w,h);ctx.restore();
+    }else{
+      ctx.drawImage(im,sx,0,64,96,dx,dy,w,h);
+    }
+  };
   if(!spec||!spec.isNpc){
     const dirIdx={up:1,left:2,right:3}[dir];
     if(dirIdx&&walking&&ready(heroWalk)){
@@ -380,10 +439,10 @@ function campusDrawSprite(ctx,cx,footY,spec,dir,frame,scale=1,walking=false){
     }
   }
   if(walking&&ready(npcWalk)){
-    ctx.drawImage(npcWalk,(idx*2+f)*64,0,64,96,dx,dy,w,h);return;
+    drawNpc(npcWalk,(idx*2+f)*64);return;
   }
   if(ready(npc)){
-    ctx.drawImage(npc,idx*64,0,64,96,dx,dy,w,h);return;
+    drawNpc(npc,idx*64);return;
   }
   if(ready(hero)){
     ctx.drawImage(hero,0,0,64,96,dx,dy,w,h);return;
@@ -417,13 +476,15 @@ function campusRender(){
   }
   const people=campusActors().map(a=>({...a,py:a.y})).concat([{name:'你',py:campus.py,isSelf:true}]);
   people.sort((a,b)=>a.py-b.py);
-  const frame=Math.floor(t/190)%2;
+  const frame=Math.floor(t/170)%2;
   for(const a of people){
     if(a.isSelf){
       campusDrawSprite(ctx,campus.px,campus.py,campus.character,campus.face,
         campus.walking?frame:0,1,!!campus.walking);
     }else{
-      const gait=campusActorGait(t,Math.round(a.x*7+a.y*13+(a.id||0)*97));
+      const gait=a.isNpc
+        ? {frame:a.gaitFrame||0,walking:!!a.walking}
+        : campusActorGait(t,Math.round(a.x*7+a.y*13+(a.id||0)*97));
       campusDrawSprite(ctx,a.x,a.y,a,a.face||'down',gait.frame,1,gait.walking);
       const label=a.name||'老師';
       ctx.font='600 11px system-ui,sans-serif';
