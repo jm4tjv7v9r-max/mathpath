@@ -43,29 +43,28 @@ const CAMPUS_SCENE_DEFS = {
 };
 const CAMPUS_BG_IMAGES = {};
 const CAMPUS_SPRITES = {hero:null, npc:null, heroWalk:null, npcWalk:null};
-// NPC 巡邏走道（座標以格計，避開課桌／黑板和樓梯）；所有客戶端用同一時間計算，位置一致。
+// NPC 閉合巡迴路線（格座標，對齊背景圖嘅課桌通道／黑板前／樓梯旁）；
+// 所有客戶端用同一時間計算，因此各在線老師見到嘅 NPC 位置一致。
+const CAMPUS_CLASSROOM_ROUTES = [
+  [[3.4,9.6],[16.6,9.6],[16.6,3.9],[3.4,3.9]],                    // 外圈順時針
+  [[3.4,9.6],[3.4,3.9],[16.6,3.9],[16.6,9.6]],                    // 外圈逆時針
+  [[8.35,9.6],[11.95,9.6],[11.95,3.9],[8.35,3.9]],                // 穿過課桌之間嘅內圈
+  [[3.4,9.6],[8.35,9.6],[8.35,3.9],[16.6,3.9],[16.6,9.6],[11.95,9.6],[11.95,3.9],[3.4,3.9]],
+];
 const CAMPUS_PATROLS = {
-  gate:   [{axis:'x', a:3.4, b:16.6, fixed:9.6}, {axis:'x', a:3.4, b:16.6, fixed:6.5}],
-  lobby:  [{axis:'x', a:3.4, b:14.6, fixed:9.6}, {axis:'x', a:3.4, b:14.6, fixed:6.4},
-           {axis:'y', a:4.4, b:9.6, fixed:3.4}],
-  canteen:[{axis:'x', a:3.4, b:16.6, fixed:9.6}, {axis:'x', a:3.4, b:16.6, fixed:4.4},
-           {axis:'y', a:4.4, b:9.6, fixed:16.6}],
-  hall2:  [{axis:'x', a:4.4, b:14.6, fixed:9.6}, {axis:'x', a:4.4, b:14.6, fixed:6.5}],
-  hall3:  [{axis:'x', a:4.4, b:14.6, fixed:9.6}, {axis:'x', a:4.4, b:14.6, fixed:6.5}],
-  class1: [{axis:'x', a:3.4, b:16.6, fixed:9.7}, {axis:'x', a:3.6, b:16.4, fixed:4.4},
-           {axis:'y', a:4.4, b:9.7, fixed:3.4}, {axis:'y', a:4.4, b:9.7, fixed:16.6}],
-  math:   [{axis:'x', a:3.4, b:16.6, fixed:9.7}, {axis:'x', a:3.6, b:16.4, fixed:4.4},
-           {axis:'y', a:4.4, b:9.7, fixed:3.4}, {axis:'y', a:4.4, b:9.7, fixed:16.6}],
-  library:[{axis:'x', a:3.4, b:16.6, fixed:9.7}, {axis:'x', a:3.6, b:16.4, fixed:4.4},
-           {axis:'y', a:4.4, b:9.7, fixed:3.4}, {axis:'y', a:4.4, b:9.7, fixed:16.6}],
-  lab:    [{axis:'x', a:3.4, b:16.6, fixed:9.7}, {axis:'x', a:3.6, b:16.4, fixed:4.4},
-           {axis:'y', a:4.4, b:9.7, fixed:3.4}, {axis:'y', a:4.4, b:9.7, fixed:16.6}],
-  art:    [{axis:'x', a:3.4, b:16.6, fixed:9.7}, {axis:'x', a:3.6, b:16.4, fixed:4.4},
-           {axis:'y', a:4.4, b:9.7, fixed:3.4}, {axis:'y', a:4.4, b:9.7, fixed:16.6}],
-  music:  [{axis:'x', a:3.4, b:16.6, fixed:9.7}, {axis:'x', a:3.6, b:16.4, fixed:4.4},
-           {axis:'y', a:4.4, b:9.7, fixed:3.4}, {axis:'y', a:4.4, b:9.7, fixed:16.6}],
+  gate:   [[[3.4,9.6],[16.6,9.6],[16.6,6.5],[3.4,6.5]], [[3.4,6.5],[16.6,6.5],[16.6,9.6],[3.4,9.6]]],
+  lobby:  [[[3.4,9.6],[14.6,9.6],[14.6,6.4],[3.4,6.4]], [[3.4,6.4],[14.6,6.4],[14.6,9.6],[3.4,9.6]]],
+  canteen:CAMPUS_CLASSROOM_ROUTES.slice(0,3),
+  hall2:  [[[4.4,9.6],[14.6,9.6],[14.6,6.5],[4.4,6.5]], [[4.4,6.5],[14.6,6.5],[14.6,9.6],[4.4,9.6]]],
+  hall3:  [[[4.4,9.6],[14.6,9.6],[14.6,6.5],[4.4,6.5]], [[4.4,6.5],[14.6,6.5],[14.6,9.6],[4.4,9.6]]],
+  class1: CAMPUS_CLASSROOM_ROUTES,
+  math:   CAMPUS_CLASSROOM_ROUTES,
+  library:CAMPUS_CLASSROOM_ROUTES,
+  lab:    CAMPUS_CLASSROOM_ROUTES,
+  art:    CAMPUS_CLASSROOM_ROUTES,
+  music:  CAMPUS_CLASSROOM_ROUTES,
 };
-const CAMPUS_PATROL_DEFAULT = [{axis:'x', a:3.6, b:16.4, fixed:9.6}];
+const CAMPUS_PATROL_DEFAULT = CAMPUS_CLASSROOM_ROUTES.slice(0,1);
 const CAMPUS_HAIR_COLORS = {
   dark:'#3b3048', brown:'#6b4734', blonde:'#e2c05a', black:'#24222e', auburn:'#8c4b34', navy:'#344a78'
 };
@@ -198,13 +197,21 @@ function campusStart(){
   campusInterval=setInterval(campusPoll,1500);
   window.addEventListener('keydown',campusKeyDown);
   window.addEventListener('keyup',campusKeyUp);
+  window.addEventListener('blur',campusBlur);
   window.addEventListener('beforeunload',campusBeacon);
+}
+function campusBlur(){
+  // 切走視窗時放開所有按鍵，避免返嚟時角色自行一直行。
+  campusKeys.clear();
+  Object.keys(campusDpad).forEach(k=>{campusDpad[k]=false;});
+  if(campus)campus.target=null;
 }
 function campusDestroy(){
   if(campusRaf){cancelAnimationFrame(campusRaf);campusRaf=null;}
   if(campusInterval){clearInterval(campusInterval);campusInterval=null;}
   window.removeEventListener('keydown',campusKeyDown);
   window.removeEventListener('keyup',campusKeyUp);
+  window.removeEventListener('blur',campusBlur);
   window.removeEventListener('beforeunload',campusBeacon);
   if(!campus||campus.left)return Promise.resolve();
   campus.left=true;
@@ -295,6 +302,10 @@ function campusStep(now){
   // 場景切換係瞬間傳送，唔應該播步行幀；正常步行每幀位移遠細於一格。
   const stepDist=Math.hypot(campus.px-fromX,campus.py-fromY);
   campus.walking=stepDist>0.01&&stepDist<CAMPUS_TILE/2;
+  if(campus.target&&!campus.walking){
+    campus.stuck=(campus.stuck||0)+dt;
+    if(campus.stuck>0.35){campus.target=null;campus.stuck=0;}
+  }else campus.stuck=0;
   campus.minutes+=dt*0.5;
   if(campus.minutes>=16*60+30)campus.minutes=8*60;
   campusRender();
@@ -315,27 +326,26 @@ function campusHash(s){
   let h=0;for(let i=0;i<String(s||'').length;i++)h=(h*31+String(s).charCodeAt(i))>>>0;return h;
 }
 function campusNpcWalk(npc,t){
-  const lanes=CAMPUS_PATROLS[npc.scene]||CAMPUS_PATROL_DEFAULT;
+  const routes=CAMPUS_PATROLS[npc.scene]||CAMPUS_PATROL_DEFAULT;
   const h=campusHash(npc.id);
-  const lane=lanes[h%lanes.length];
-  const speed=24+(h%4)*4;                    // 每秒 24–36 像素，慢行唔會太急
-  const span=(lane.b-lane.a)*CAMPUS_TILE;
-  const leg=span/speed, pause=0.65;
-  const cycle=2*(leg+pause);
-  const offset=(h%97)*0.37;                  // 各 NPC 錯開起步時間
-  const p=((t/1000+offset)%cycle+cycle)%cycle;
-  let dist,forward,moving=true;
-  if(p<leg){dist=p*speed;forward=true;}
-  else if(p<leg+pause){dist=span;forward=true;moving=false;}
-  else if(p<2*leg+pause){dist=span-(p-leg-pause)*speed;forward=false;}
-  else{dist=0;forward=false;moving=false;}
-  const movingCoord=lane.a*CAMPUS_TILE+16+dist;
-  const fixedCoord=lane.fixed*CAMPUS_TILE+16;
-  const x=lane.axis==='y'?fixedCoord:movingCoord;
-  const y=lane.axis==='y'?movingCoord:fixedCoord;
-  const face=lane.axis==='y'?(forward?'down':'up'):(forward?'right':'left');
-  const frame=moving?Math.floor(t/210)%2:0;
-  return {x,y,face,frame,walking:moving};
+  const pts=(routes[h%routes.length]||CAMPUS_PATROL_DEFAULT[0])
+    .map(([x,y])=>[x*CAMPUS_TILE+16,y*CAMPUS_TILE+16]);
+  const segs=[];let total=0;
+  for(let i=0;i<pts.length;i++){
+    const a=pts[i],b=pts[(i+1)%pts.length];
+    const len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    segs.push({a,b,len});total+=len;
+  }
+  const speed=54+(h%4)*8;                    // 每秒 54–78 像素，清楚見到行緊
+  const offset=(h%97)*1.3;                   // 各 NPC 錯開起步位置
+  const dist=(((t/1000+offset)*speed)%total+total)%total;
+  let acc=0,seg=segs[0],local=0;
+  for(const s of segs){if(dist<acc+s.len||s===segs[segs.length-1]){seg=s;local=dist-acc;break;}acc+=s.len;}
+  const ratio=seg.len?Math.max(0,Math.min(1,local/seg.len)):0;
+  const dx=seg.b[0]-seg.a[0],dy=seg.b[1]-seg.a[1];
+  const x=seg.a[0]+dx*ratio, y=seg.a[1]+dy*ratio;
+  const face=Math.abs(dx)>=Math.abs(dy)?(dx<0?'left':'right'):(dy<0?'up':'down');
+  return {x,y,face,frame:Math.floor(t/150)%2,walking:true};
 }
 function campusActors(){
   const t=Date.now();
@@ -476,7 +486,7 @@ function campusRender(){
   }
   const people=campusActors().map(a=>({...a,py:a.y})).concat([{name:'你',py:campus.py,isSelf:true}]);
   people.sort((a,b)=>a.py-b.py);
-  const frame=Math.floor(t/170)%2;
+  const frame=Math.floor(t/150)%2;
   for(const a of people){
     if(a.isSelf){
       campusDrawSprite(ctx,campus.px,campus.py,campus.character,campus.face,
