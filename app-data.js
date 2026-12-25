@@ -57,7 +57,8 @@ const paths = {
  classroom:'<path d="M3 4h18v13H3zM8 21h8m-4-4v4M7 9h10M7 12h6"/>',
  mock:'<path d="M8 3h8l1.5 4H6.5zM6 7h12l3 14H3z"/><path d="m9 14 2 2 4-4"/>',
  bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>',
- trophy:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v2a4 4 0 0 0 4 4M17 6h3v2a4 4 0 0 1-4 4"/>'
+  trophy:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v2a4 4 0 0 0 4 4M17 6h3v2a4 4 0 0 1-4 4"/>',
+  campus:'<path d="M3 20h18M5 20V8l7-5 7 5v12M9 20v-6h6v6M9 10h6"/>'
 };
 const POSTER_ICON_MAP={
   home:'nav-home',classroom:'nav-classroom',bank:'nav-bank',practice:'nav-practice',import:'feature-homework',

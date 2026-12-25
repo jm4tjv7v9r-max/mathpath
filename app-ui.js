@@ -80,6 +80,7 @@ function shell(){// 「新手上路」放最後——那是第一次來看的，
     // 獨立入口：按下去直接開「佈置作業」視窗，不必先進作業頁再找按鈕。
     {id:'assign',label:'佈置作業',iconId:'import'},
     {id:'coins',label:'金幣',iconId:'coin'},
+    {id:'campus',label:'校園冒險',iconId:'campus'},
     {key:'review',label:'批閱',iconId:'edit',
      children:[['mistakes','作答批閱'],['paper','紙本批改'],['paperbatch','全班批改']]},
     {key:'bank',label:'題庫與入題',iconId:'bank',
@@ -118,7 +119,7 @@ function shell(){// 「新手上路」放最後——那是第一次來看的，
   const topAvatar=$('#avatar');if(topAvatar){const label=S.user?(S.user.username||S.user.name):'訪客';topAvatar.innerHTML=`<span class="mp-avatar-mark">${S.user?(S.user.role==='teacher'?'師':'學'):'M'}</span><span class="mp-avatar-name">${esc(label)}</span>${icon('chevron')}`;}
   const notice=$('#notification-btn');if(notice){const count=S.user?.role==='teacher'?Number(S.pendingReviews||0):0;notice.dataset.page=S.user?.role==='teacher'?'mistakes':'homework';notice.innerHTML=icon('bell')+(count?`<span class="mp-notice-count">${count}</span>`:'');}
   const promo=$('#side-promo');if(promo)promo.innerHTML=S.user?.role==='teacher'?`<button type="button" class="mp-side-promo-card" data-page="mistakes"><span class="mp-side-promo-art">${icon('edit')}</span><strong>作業批閱</strong><small>${Number(S.pendingReviews||0)} 題待跟進</small></button>`:'';
-  const labels={home:'首頁',contests:'數學比賽',guide:'新手上路',homework:S.user?.role==='teacher'?'作業成績':'我的作業',calendar:'日曆',board:'排行榜',mock:'模擬測驗',ai:'模型端點',bank:'數學題庫',practice:'自主練習',import:'試卷拆題入庫',mistakes:S.user?.role==='teacher'?'作業批閱':'我的錯題本',paper:'紙本批閱',paperbatch:'全班紙本批閱',classroom:(S.user?.role==='teacher'?'課堂應用':'課堂'),classroomRecords:'課堂紀錄',layout:'試卷修正排版',papers:'我的試卷',growth:'學習足跡',newq:'新增題目',assign:'佈置作業',coins:'金幣',settings:'設定與隱私'};$('#crumb').textContent=labels[page] || '數學題庫';renderCalculator();}
+  const labels={home:'首頁',contests:'數學比賽',guide:'新手上路',homework:S.user?.role==='teacher'?'作業成績':'我的作業',calendar:'日曆',board:'排行榜',mock:'模擬測驗',ai:'模型端點',bank:'數學題庫',practice:'自主練習',import:'試卷拆題入庫',mistakes:S.user?.role==='teacher'?'作業批閱':'我的錯題本',paper:'紙本批閱',paperbatch:'全班紙本批閱',classroom:(S.user?.role==='teacher'?'課堂應用':'課堂'),classroomRecords:'課堂紀錄',layout:'試卷修正排版',papers:'我的試卷',growth:'學習足跡',newq:'新增題目',assign:'佈置作業',coins:'金幣',campus:'校園冒險',settings:'設定與隱私'};$('#crumb').textContent=labels[page] || '數學題庫';renderCalculator();}
 
 let calCursor=null,calSelected=null;
 const calPad=n=>String(n).padStart(2,'0');

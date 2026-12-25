@@ -67,7 +67,7 @@ MAX_BODY = 4 * ((MAX_PDF + 2) // 3) + MAX_TEXT * 12 + 10_000
 SESSION_SECONDS = 12 * 3600
 SESSION_SECONDS_LONG = 30 * 24 * 3600
 # 允許帶查詢參數的路徑（日曆區間、歸檔選項）。
-QUERY_PATHS = ('/api/calendar', '/api/papers',
+QUERY_PATHS = ('/api/campus', '/api/calendar', '/api/papers',
                '/api/score-grid', '/api/score-grid/export',
                '/api/paper-grades/scan-raw', '/api/appeals', '/api/reviews',
                '/api/admin/archive/students', '/api/admin/archive/questions',
@@ -155,6 +155,7 @@ def query_allowed(path, query):
     if path in ('/app.js', '/app-core.js', '/app-data.js', '/app-ui.js', '/app-classroom.js',
                 '/app-papers.js', '/app-scoregrid.js', '/app-admin.js',
                 '/app-coins.js', '/app-layout.js', '/app-pdf.js', '/app-plot.js',
+                '/app-campus.js', '/campus.css',
                 '/styles.css', '/styles-enhanced.css', '/mathpath-dashboard-hero.webp',
                 '/mathpath-student-bg-01.webp', '/mathpath-student-bg-02.webp',
                 '/mathpath-student-bg-03.webp', '/mathpath-student-bg-04.webp',
@@ -481,6 +482,87 @@ def save_topic_tree(db, tree):
     db.execute('INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)',
                (TOPIC_TREE_META_KEY, json.dumps(clean, ensure_ascii=False)))
     return clean
+
+# ── 校園冒險（Phase 1：只限教師帳號）──
+CAMPUS_META_KEY = 'campus_npcs'
+CAMPUS_SCENES = {
+    'gate': '學校大門外', 'lobby': '一樓大堂', 'canteen': '食堂與小食部',
+    'hall2': '二樓走廊', 'class1': '本班課室', 'math': '數學教室', 'library': '圖書館',
+    'hall3': '三樓走廊', 'lab': '實驗室', 'art': '美術室', 'music': '音樂室',
+}
+CAMPUS_HAIRS = ('long', 'bob', 'ponytail', 'short', 'bangs')
+CAMPUS_HAIR_COLORS = ('dark', 'brown', 'blonde', 'black', 'auburn', 'navy')
+CAMPUS_BOTTOMS = ('skirt', 'trousers')
+CAMPUS_BAGS = ('navy', 'plum', 'teal', 'amber')
+CAMPUS_ACCESSORIES = ('none', 'clip', 'books', 'note', 'headphones', 'tray', 'pen')
+CAMPUS_MOODS = ('happy', 'calm', 'busy', 'excited', 'shy')
+CAMPUS_CHAT_BLOCK = ('身份證', '電話號碼', '住址', '密碼', '微信', 'whatsapp', 'ig', 'instagram', 'LINE')
+
+
+def campus_text(val, label, max_len):
+    if not isinstance(val, str):
+        fail(400, f'{label}必須是文字。')
+    s = val.strip()
+    if not s or len(s) > max_len or '\x00' in s:
+        fail(400, f'{label}必須是 1 至 {max_len} 字的有效文字。')
+    return s
+
+
+def campus_choice(val, choices, label):
+    s = campus_text(val, label, 24)
+    if s not in choices:
+        fail(400, f'{label}選項不正確。')
+    return s
+
+
+def campus_clean_npc(raw):
+    if not isinstance(raw, dict):
+        fail(400, '角色資料格式不正確。')
+    npc_id = campus_text(raw.get('id'), '角色編號', 40)
+    if not re.fullmatch(r'[A-Za-z0-9_-]+', npc_id):
+        fail(400, '角色編號只可用英數、底線或連字號。')
+    name = campus_text(raw.get('name'), '角色名稱', 20)
+    scene = campus_choice(raw.get('scene'), CAMPUS_SCENES, '所在場所')
+    try:
+        x = int(raw.get('x', 6))
+        y = int(raw.get('y', 6))
+    except (TypeError, ValueError):
+        fail(400, '角色座標不正確。')
+    if not (2 <= x <= 17 and 2 <= y <= 10):
+        fail(400, '角色座標必須在場景範圍內。')
+    lines = raw.get('lines')
+    if not isinstance(lines, list) or not lines or len(lines) > 5:
+        fail(400, '角色對話必須有 1 至 5 句。')
+    clean_lines = [campus_text(s, '對話', 120) for s in lines]
+    return {
+        'id': npc_id, 'name': name, 'scene': scene, 'x': x, 'y': y,
+        'hair': campus_choice(raw.get('hair', 'long'), CAMPUS_HAIRS, '髮型'),
+        'hairColor': campus_choice(raw.get('hairColor', 'dark'), CAMPUS_HAIR_COLORS, '髮色'),
+        'bottom': campus_choice(raw.get('bottom', 'skirt'), CAMPUS_BOTTOMS, '下裝'),
+        'bag': campus_choice(raw.get('bag', 'navy'), CAMPUS_BAGS, '書包顏色'),
+        'accessory': campus_choice(raw.get('accessory', 'none'), CAMPUS_ACCESSORIES, '隨身物品'),
+        'mood': campus_choice(raw.get('mood', 'happy'), CAMPUS_MOODS, '心情'),
+        'lines': clean_lines,
+    }
+
+
+DEFAULT_CAMPUS_NPCS = [
+    {'id': 'ah_ching', 'name': '阿晴', 'scene': 'class1', 'x': 6, 'y': 6, 'hair': 'ponytail', 'hairColor': 'brown', 'bottom': 'skirt', 'bag': 'plum', 'accessory': 'note', 'mood': 'happy', 'lines': ['喂！上堂唔好瞓呀，呢張紙條俾你～', '放學一齊去小食部？我請你飲嘢！']},
+    {'id': 'chi_ming', 'name': '志明', 'scene': 'class1', 'x': 14, 'y': 5, 'hair': 'short', 'hairColor': 'black', 'bottom': 'trousers', 'bag': 'navy', 'accessory': 'books', 'mood': 'calm', 'lines': ['功課收齊未呀？班長要交去教員室。', '你今日嘅數學筆記好清楚，可以借我對下嗎？']},
+    {'id': 'zi_hin', 'name': '子軒', 'scene': 'math', 'x': 9, 'y': 6, 'hair': 'bangs', 'hairColor': 'black', 'bottom': 'trousers', 'bag': 'teal', 'accessory': 'pen', 'mood': 'calm', 'lines': ['呢題我卡咗好耐，一齊拆下佢好唔好？', '先揾已知條件，再諗用邊個公式，唔好急。']},
+    {'id': 'su_ning', 'name': '書宁', 'scene': 'library', 'x': 5, 'y': 5, 'hair': 'long', 'hairColor': 'dark', 'bottom': 'skirt', 'bag': 'navy', 'accessory': 'books', 'mood': 'shy', 'lines': ['……噓，圖書館要細聲啲呀。', '我頭先夾錯咗書籤，你有冇見過一本藍色封面嘅書？']},
+    {'id': 'ah_lok', 'name': '阿樂', 'scene': 'lab', 'x': 12, 'y': 6, 'hair': 'short', 'hairColor': 'auburn', 'bottom': 'trousers', 'bag': 'amber', 'accessory': 'none', 'mood': 'excited', 'lines': ['唔好驚！只係試劑打瀉咗啲啲啫～', '快啲幫手，要按次序加返落去先得㗎！']},
+    {'id': 'siu_tung', 'name': '小桐', 'scene': 'art', 'x': 8, 'y': 6, 'hair': 'long', 'hairColor': 'brown', 'bottom': 'skirt', 'bag': 'plum', 'accessory': 'pen', 'mood': 'calm', 'lines': ['幅壁畫仲差少少顏色，你幫我揀下？', '隔壁音樂室有琴聲，聽完再畫啦～']},
+    {'id': 'kin_zai', 'name': '健仔', 'scene': 'canteen', 'x': 14, 'y': 6, 'hair': 'short', 'hairColor': 'dark', 'bottom': 'trousers', 'bag': 'teal', 'accessory': 'note', 'mood': 'excited', 'lines': ['數學社招新呀！幫我派傳單俾三位同學啦！', '一齊入去課室搵人啦，我帶路～']},
+    {'id': 'auntie', 'name': '小食部阿姨', 'scene': 'canteen', 'x': 4, 'y': 4, 'hair': 'bob', 'hairColor': 'dark', 'bottom': 'skirt', 'bag': 'navy', 'accessory': 'tray', 'mood': 'happy', 'lines': ['返學攰啦？今日有熱騰騰嘅蛋撻呀～', '慢慢食，上課仲有五分鐘咋。']},
+    {'id': 'minji', 'name': 'Minji', 'scene': 'library', 'x': 13, 'y': 6, 'hair': 'long', 'hairColor': 'brown', 'bottom': 'skirt', 'bag': 'navy', 'accessory': 'books', 'mood': 'calm', 'lines': ['呢本參考書借你，記得下星期一還呀。', '安靜啲坐下啦，我幫你留咗個位。']},
+    {'id': 'hanni', 'name': 'Hanni', 'scene': 'gate', 'x': 11, 'y': 8, 'hair': 'bob', 'hairColor': 'black', 'bottom': 'skirt', 'bag': 'plum', 'accessory': 'clip', 'mood': 'happy', 'lines': ['嗨！新打交道嘅同學？我帶你入去大堂啦～', '上樓梯右轉就係課室，唔會迷路㗎！']},
+    {'id': 'danielle', 'name': 'Danielle', 'scene': 'class1', 'x': 10, 'y': 8, 'hair': 'long', 'hairColor': 'blonde', 'bottom': 'skirt', 'bag': 'amber', 'accessory': 'note', 'mood': 'happy', 'lines': ['上堂傳紙條啦！我啱啱諗到個好笑嘅謎語～', '放學一齊去食堂？聽講今日有蛋撻呀！']},
+    {'id': 'haerin', 'name': 'Haerin', 'scene': 'music', 'x': 11, 'y': 6, 'hair': 'bangs', 'hairColor': 'black', 'bottom': 'skirt', 'bag': 'navy', 'accessory': 'headphones', 'mood': 'calm', 'lines': ['呢段旋律你聽到嗎？分一邊耳機俾你。', '唔使急，跟住拍子一齊彈就得。']},
+    {'id': 'hyein', 'name': 'Hyein', 'scene': 'canteen', 'x': 9, 'y': 8, 'hair': 'ponytail', 'hairColor': 'black', 'bottom': 'skirt', 'bag': 'amber', 'accessory': 'tray', 'mood': 'excited', 'lines': ['我買咗兩份小食，分你一份呀！', '食完去走廊睇社團招新啦，好熱鬧㗎～']},
+]
+
+CAMPUS_NPC_LIMIT = 40
 QTYPES = ['選擇題', '填空題', '解答題', '證明題']
 # 客觀題：作答只有對或錯，用規則核對答案即可，不需要評分標準（也就不會產生 AI 評分步驟）。
 OBJECTIVE_QTYPES = ('選擇題', '填空題')
@@ -6576,6 +6658,20 @@ class Application:
                     at TEXT NOT NULL,
                     ip TEXT NOT NULL DEFAULT '');
                 CREATE INDEX IF NOT EXISTS login_events_user ON login_events(user_id, id DESC);
+                CREATE TABLE IF NOT EXISTS campus_characters (
+                    user_id INTEGER PRIMARY KEY REFERENCES users(id),
+                    name TEXT NOT NULL, hair TEXT NOT NULL DEFAULT 'long',
+                    hair_color TEXT NOT NULL DEFAULT 'dark', bottom TEXT NOT NULL DEFAULT 'skirt',
+                    bag TEXT NOT NULL DEFAULT 'navy', updated_at TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS campus_presence (
+                    user_id INTEGER PRIMARY KEY REFERENCES users(id),
+                    scene TEXT NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL,
+                    face TEXT NOT NULL DEFAULT 'down', updated_at REAL NOT NULL);
+                CREATE TABLE IF NOT EXISTS campus_chat (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL REFERENCES users(id),
+                    scene TEXT NOT NULL, message TEXT NOT NULL, at REAL NOT NULL);
+                CREATE INDEX IF NOT EXISTS campus_chat_scene ON campus_chat(scene, id);
                 CREATE TABLE IF NOT EXISTS competitions (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     title TEXT NOT NULL,
@@ -11526,6 +11622,160 @@ class Application:
             clean = save_topic_tree(db, tree)
         return {'ok': True, 'topicTree': clean, 'topics': list(clean), 'note': note}, headers
 
+    def _dispatch_campus(self, method, path, body, user, query, headers):
+        """校園冒險（Phase 1）：只限教師帳號，含角色設定、NPC 設定、位置同步與課室聊天。"""
+        if path != '/api/campus':
+            return None
+        self.teacher(user)
+        scene = dict(parse_qsl(query or '')).get('scene')
+        if scene is not None and scene not in CAMPUS_SCENES:
+            fail(400, '找不到此場景。')
+
+        def load_npcs(db):
+            row = db.execute('SELECT value FROM meta WHERE key=?', (CAMPUS_META_KEY,)).fetchone()
+            if row is None:
+                return [dict(n) for n in DEFAULT_CAMPUS_NPCS]
+            try:
+                raw = json.loads(row['value'])
+                if isinstance(raw, list) and raw:
+                    return [campus_clean_npc(n) for n in raw]
+            except (ValueError, APIError):
+                pass
+            return [dict(n) for n in DEFAULT_CAMPUS_NPCS]
+
+        def save_npcs(db, npcs):
+            clean = [campus_clean_npc(n) for n in npcs]
+            if len(clean) > CAMPUS_NPC_LIMIT:
+                fail(400, f'NPC 最多 {CAMPUS_NPC_LIMIT} 位。')
+            if len({n['id'] for n in clean}) != len(clean):
+                fail(400, '角色編號不可重複。')
+            db.execute('INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)',
+                       (CAMPUS_META_KEY, json.dumps(clean, ensure_ascii=False)))
+            return clean
+
+        def character_of(db):
+            row = db.execute('SELECT * FROM campus_characters WHERE user_id=?', (user['id'],)).fetchone()
+            if row:
+                return {'name': row['name'], 'hair': row['hair'], 'hairColor': row['hair_color'],
+                        'bottom': row['bottom'], 'bag': row['bag'],
+                        'isDefault': False}
+            return {'name': user['name'], 'hair': 'long', 'hairColor': 'dark',
+                    'bottom': 'skirt', 'bag': 'navy', 'isDefault': True}
+
+        def online_of(db):
+            now = time.time()
+            db.execute('DELETE FROM campus_presence WHERE updated_at < ?', (now - 60,))
+            rows = db.execute('''SELECT p.user_id, p.scene, p.x, p.y, p.face, p.updated_at, u.name
+                                 FROM campus_presence p JOIN users u ON u.id = p.user_id
+                                 ORDER BY p.updated_at DESC''').fetchall()
+            return [{'userId': r['user_id'], 'name': r['name'], 'scene': r['scene'],
+                     'x': r['x'], 'y': r['y'], 'face': r['face']} for r in rows]
+
+        def chat_of(db, sc):
+            if not sc:
+                return []
+            rows = db.execute('''SELECT c.id, c.user_id, u.name, c.message, c.at
+                                 FROM campus_chat c JOIN users u ON u.id = c.user_id
+                                 WHERE c.scene=? ORDER BY c.id DESC LIMIT 40''', (sc,)).fetchall()
+            return [{'id': r['id'], 'userId': r['user_id'], 'name': r['name'],
+                     'message': r['message'], 'at': r['at']} for r in reversed(rows)]
+
+        if method == 'GET':
+            with self.db() as db:
+                return {'beta': 'teacher', 'scenes': CAMPUS_SCENES,
+                        'npcs': load_npcs(db), 'character': character_of(db),
+                        'online': online_of(db), 'chat': chat_of(db, scene)}, headers
+        if method != 'POST':
+            fail(404, '找不到此 API 或不支援此操作。')
+        body = body if isinstance(body, dict) else {}
+        action = campus_text(body.get('action'), '操作', 30)
+        if action == 'set_character':
+            name = campus_text(body.get('name'), '角色名稱', 20)
+            hair = campus_choice(body.get('hair', 'long'), CAMPUS_HAIRS, '髮型')
+            hair_color = campus_choice(body.get('hairColor', 'dark'), CAMPUS_HAIR_COLORS, '髮色')
+            bottom = campus_choice(body.get('bottom', 'skirt'), CAMPUS_BOTTOMS, '下裝')
+            bag = campus_choice(body.get('bag', 'navy'), CAMPUS_BAGS, '書包顏色')
+            with self.db() as db:
+                db.execute('''INSERT OR REPLACE INTO campus_characters
+                              (user_id, name, hair, hair_color, bottom, bag, updated_at)
+                              VALUES(?,?,?,?,?,?,?)''',
+                           (user['id'], name, hair, hair_color, bottom, bag,
+                            datetime.now(timezone.utc).isoformat()))
+                character = character_of(db)
+            return {'ok': True, 'character': character}, headers
+        if action in ('add_npc', 'update_npc', 'delete_npc', 'reset_npcs'):
+            with self.db() as db:
+                npcs = load_npcs(db)
+                if action == 'reset_npcs':
+                    clean = save_npcs(db, [dict(n) for n in DEFAULT_CAMPUS_NPCS])
+                    note = '已還原預設角色名冊。'
+                elif action == 'add_npc':
+                    npc = campus_clean_npc(body.get('npc'))
+                    if any(n['id'] == npc['id'] for n in npcs):
+                        fail(400, f'角色編號「{npc["id"]}」已存在。')
+                    npcs.append(npc)
+                    clean = save_npcs(db, npcs)
+                    note = f'已新增角色「{npc["name"]}」。'
+                elif action == 'update_npc':
+                    npc = campus_clean_npc(body.get('npc'))
+                    if not any(n['id'] == npc['id'] for n in npcs):
+                        fail(400, '找不到要修改的角色。')
+                    npcs = [npc if n['id'] == npc['id'] else n for n in npcs]
+                    clean = save_npcs(db, npcs)
+                    note = f'已更新角色「{npc["name"]}」。'
+                else:
+                    npc_id = campus_text(body.get('id'), '角色編號', 40)
+                    if not any(n['id'] == npc_id for n in npcs):
+                        fail(400, '找不到要刪除的角色。')
+                    npcs = [n for n in npcs if n['id'] != npc_id]
+                    clean = save_npcs(db, npcs)
+                    note = '已刪除角色。'
+                return {'ok': True, 'npcs': clean, 'note': note}, headers
+        if action == 'presence':
+            scene = campus_choice(body.get('scene'), CAMPUS_SCENES, '所在場所')
+            try:
+                x = int(body.get('x', 6))
+                y = int(body.get('y', 6))
+            except (TypeError, ValueError):
+                fail(400, '座標不正確。')
+            if not (1 <= x <= 18 and 1 <= y <= 11):
+                fail(400, '座標超出場景範圍。')
+            face = campus_choice(body.get('face', 'down'), ('up', 'down', 'left', 'right'), '面向')
+            now = time.time()
+            with self.db() as db:
+                db.execute('''INSERT OR REPLACE INTO campus_presence
+                              (user_id, scene, x, y, face, updated_at) VALUES(?,?,?,?,?,?)''',
+                           (user['id'], scene, x, y, face, now))
+                online = online_of(db)
+            return {'ok': True, 'online': online}, headers
+        if action == 'leave':
+            with self.db() as db:
+                db.execute('DELETE FROM campus_presence WHERE user_id=?', (user['id'],))
+                online = online_of(db)
+            return {'ok': True, 'online': online}, headers
+        if action == 'chat':
+            scene = campus_choice(body.get('scene'), CAMPUS_SCENES, '所在場所')
+            msg = campus_text(body.get('message'), '訊息', 120)
+            low = msg.casefold()
+            if any(bad.casefold() in low for bad in CAMPUS_CHAT_BLOCK) or re.search(r'\d{8,}', msg):
+                fail(400, '訊息包含不宜分享的個人資訊，已攔截。')
+            now = time.time()
+            with self.db() as db:
+                last = db.execute('SELECT at FROM campus_chat WHERE user_id=? ORDER BY id DESC LIMIT 1',
+                                  (user['id'],)).fetchone()
+                if last and now - last['at'] < 1.5:
+                    fail(429, '訊息太快了，請稍等一下再發送。')
+                db.execute('INSERT INTO campus_chat(user_id, scene, message, at) VALUES(?,?,?,?)',
+                           (user['id'], scene, msg, now))
+                chat = chat_of(db, scene)
+            return {'ok': True, 'chat': chat}, headers
+        if action == 'chat_clear':
+            scene = campus_choice(body.get('scene'), CAMPUS_SCENES, '所在場所')
+            with self.db() as db:
+                db.execute('DELETE FROM campus_chat WHERE scene=?', (scene,))
+            return {'ok': True, 'chat': []}, headers
+        fail(400, '不支援的校園操作。')
+
     def _dispatch_state(self, method, path, body, user, headers):
         """初始狀態：題庫、作答、待批數、統計、金幣與通知。
 
@@ -12001,6 +12251,9 @@ class Application:
         if hit is not None:
             return hit
         hit = self._dispatch_topics(method, path, body, user, headers)
+        if hit is not None:
+            return hit
+        hit = self._dispatch_campus(method, path, body, user, query, headers)
         if hit is not None:
             return hit
         hit = self._dispatch_questions(method, path, body, user, headers, query)
@@ -12555,6 +12808,8 @@ class Handler(BaseHTTPRequestHandler):
                       '/app-coins.js': ('app-coins.js', 'text/javascript; charset=utf-8'),
                       '/app-layout.js': ('app-layout.js', 'text/javascript; charset=utf-8'),
                       '/app-plot.js': ('app-plot.js', 'text/javascript; charset=utf-8'),
+                      '/app-campus.js': ('app-campus.js', 'text/javascript; charset=utf-8'),
+                      '/campus.css': ('campus.css', 'text/css; charset=utf-8'),
                       '/sw.js': ('sw.js', 'text/javascript; charset=utf-8'),
                       '/app-pdf.js': ('app-pdf.js', 'text/javascript; charset=utf-8'),
                       '/styles.css': ('styles.css', 'text/css; charset=utf-8'),

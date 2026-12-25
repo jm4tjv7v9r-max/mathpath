@@ -530,6 +530,69 @@ class APITests(unittest.TestCase):
             server.load_topic_tree(db)
         self.assertIn('自訂二章', server.TOPIC_TREE)
 
+    def test_campus_teacher_only_character_npc_presence_and_chat(self):
+        """校園冒險 Phase 1：僅教師可進入；角色設定、NPC 管理、在線同步、聊天過濾與節流。"""
+        self.request('GET', '/api/campus', expect=401)
+        self.request('GET', '/api/campus', cookie=self.student, expect=403)
+        self.request('POST', '/api/campus', {'action': 'set_character', 'name': 'X'},
+                     cookie=self.student, expect=403)
+        _, data, _ = self.request('GET', '/api/campus', cookie=self.teacher, expect=200)
+        self.assertEqual(data['beta'], 'teacher')
+        self.assertEqual(len(data['npcs']), 13)
+        by_name = {n['name']: n for n in data['npcs']}
+        self.assertEqual({by_name[k]['scene'] for k in ('Minji', 'Hanni', 'Danielle', 'Haerin', 'Hyein')},
+                         {'library', 'gate', 'class1', 'music', 'canteen'})
+        self.assertEqual(data['character']['hair'], 'long')
+        # 老師設定自己角色並持久化
+        _, r, _ = self.request('POST', '/api/campus',
+                               {'action': 'set_character', 'name': '數學老師', 'hair': 'bob',
+                                'hairColor': 'blonde', 'bottom': 'trousers', 'bag': 'teal'},
+                               cookie=self.teacher, expect=200)
+        self.assertEqual(r['character']['name'], '數學老師')
+        self.assertEqual(r['character']['bottom'], 'trousers')
+        with self.app.db() as db:
+            tid = db.execute("SELECT id FROM users WHERE username='teacher'").fetchone()['id']
+            row = db.execute('SELECT name, hair, hair_color, bottom, bag FROM campus_characters WHERE user_id=?',
+                             (tid,)).fetchone()
+        self.assertEqual((row['name'], row['hair'], row['hair_color'], row['bottom'], row['bag']),
+                         ('數學老師', 'bob', 'blonde', 'trousers', 'teal'))
+        # 在線位置同步與离开
+        _, r, _ = self.request('POST', '/api/campus',
+                               {'action': 'presence', 'scene': 'class1', 'x': 8, 'y': 7, 'face': 'down'},
+                               cookie=self.teacher, expect=200)
+        self.assertEqual(len(r['online']), 1)
+        self.assertEqual(r['online'][0]['scene'], 'class1')
+        _, r, _ = self.request('GET', '/api/campus?scene=class1', cookie=self.teacher, expect=200)
+        self.assertEqual(len(r['chat']), 0)
+        _, r, _ = self.request('POST', '/api/campus',
+                               {'action': 'chat', 'scene': 'class1', 'message': '大家好，上課啦！'},
+                               cookie=self.teacher, expect=200)
+        self.assertEqual(r['chat'][-1]['message'], '大家好，上課啦！')
+        # 個人資訊過濾與發訊節流
+        self.request('POST', '/api/campus',
+                     {'action': 'chat', 'scene': 'class1', 'message': '我電話係 91234567'},
+                     cookie=self.teacher, expect=400)
+        self.request('POST', '/api/campus',
+                     {'action': 'chat', 'scene': 'class1', 'message': '再說一句'},
+                     cookie=self.teacher, expect=429)
+        # 新增／修改／刪除／還原 NPC
+        npc = dict(by_name['Minji'], id='custom_1', name='自訂同學', scene='lobby', x=7, y=7)
+        _, r, _ = self.request('POST', '/api/campus', {'action': 'add_npc', 'npc': npc},
+                               cookie=self.teacher, expect=200)
+        self.assertEqual(len(r['npcs']), 14)
+        npc['name'] = '改名的同學'
+        _, r, _ = self.request('POST', '/api/campus', {'action': 'update_npc', 'npc': npc},
+                               cookie=self.teacher, expect=200)
+        self.assertIn('改名的同學', [n['name'] for n in r['npcs']])
+        self.request('POST', '/api/campus', {'action': 'delete_npc', 'id': 'custom_1'},
+                     cookie=self.teacher, expect=200)
+        _, r, _ = self.request('GET', '/api/campus', cookie=self.teacher, expect=200)
+        self.assertEqual(len(r['npcs']), 13)
+        # HTTP 白名單允許新模組與場景查詢
+        self.assertTrue(server.query_allowed('/app-campus.js', '?v=1'))
+        self.assertTrue(server.query_allowed('/campus.css', '?v=1'))
+        self.assertTrue(server.query_allowed('/api/campus', '?scene=gate'))
+
     def test_competition_topic_exists_with_subtopics(self):
         # 課外比賽題獨立成一個主分類，子分類依比賽／來源區分；
         # 這是教師用來按來源挑題的依據，不能被誤刪。

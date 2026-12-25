@@ -1,0 +1,73 @@
+/* ── 校園冒險（90 年代 16-bit RPG 像素風，只限教師帳號）── */
+.mp-campus-page{padding:18px 20px 28px;max-width:1360px;margin:0 auto;color:var(--foreground)}
+.mp-campus-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.mp-campus-head h1{margin:0;font-size:28px;font-weight:700;letter-spacing:.02em}
+.mp-campus-head .mp-campus-sub{margin:4px 0 0;font-size:13px;color:var(--muted-foreground)}
+.mp-campus-actions{display:flex;flex-wrap:wrap;gap:8px}
+.mp-campus-actions button{font-size:14px;padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--foreground);cursor:pointer;transition:transform .15s ease,box-shadow .15s ease}
+.mp-campus-actions button:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,0,0,.12)}
+.mp-campus-actions .primary{background:var(--teacher,#3b5bdb);color:#fff;border-color:transparent}
+
+.mp-campus-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.mp-campus-stage{position:relative;border:4px solid #2b2138;border-radius:12px;background:#1b1730;overflow:hidden;box-shadow:0 10px 28px rgba(24,18,48,.22)}
+.mp-campus-canvas{display:block;width:100%;height:auto;aspect-ratio:5/3;image-rendering:pixelated;image-rendering:crisp-edges;cursor:pointer;touch-action:none}
+.mp-campus-hud{position:absolute;top:10px;left:10px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.mp-campus-hud span{background:rgba(27,23,48,.9);color:#f3f0ff;border:2px solid #8c7bc9;border-radius:4px;padding:4px 8px;font:600 12px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.03em}
+.mp-campus-scene-tag{position:absolute;top:10px;right:10px;background:rgba(27,23,48,.9);color:#f3f0ff;border:2px solid #8c7bc9;border-radius:4px;padding:5px 10px;font:600 13px/1.2 system-ui,sans-serif;pointer-events:none}
+.mp-campus-hint{position:absolute;bottom:10px;left:10px;background:rgba(27,23,48,.85);color:#e8e2ff;border:1px solid #6c5ca8;border-radius:4px;padding:5px 9px;font-size:12px;pointer-events:none}
+.mp-campus-dpad{position:absolute;right:12px;bottom:12px;display:grid;grid-template-columns:repeat(3,42px);grid-template-rows:repeat(3,42px);gap:3px;user-select:none;touch-action:none}
+.mp-campus-dpad button{border:2px solid #8c7bc9;background:rgba(43,33,56,.88);color:#fff;border-radius:6px;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.mp-campus-dpad button:active{background:#6f5bb8}
+.mp-campus-dpad .up{grid-column:2;grid-row:1}.mp-campus-dpad .left{grid-column:1;grid-row:2}.mp-campus-dpad .right{grid-column:3;grid-row:2}.mp-campus-dpad .down{grid-column:2;grid-row:3}
+
+.mp-campus-dialogue{margin-top:12px;border:3px solid #2b2138;border-radius:10px;background:#f8f4ff;color:#241c38;min-height:112px;padding:12px 16px;box-shadow:inset 0 0 0 2px #c9b8f2}
+.mp-campus-dialogue .speaker{display:inline-block;background:#4b3d8f;color:#fff;border-radius:4px;padding:2px 9px;font-size:13px;font-weight:600;margin-bottom:6px}
+.mp-campus-dialogue .line{font-size:16px;line-height:1.6;margin:0 0 8px;min-height:26px}
+.mp-campus-dialogue .dlg-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.mp-campus-dialogue button{border:2px solid #4b3d8f;background:#fff;color:#35276c;border-radius:6px;padding:5px 12px;font-size:13px;font-weight:600;cursor:pointer}
+.mp-campus-dialogue button:hover{background:#ebe3ff}
+
+.mp-campus-chat{border:1px solid var(--border);border-radius:12px;background:var(--card);display:flex;flex-direction:column;height:620px;max-height:calc(100vh - 160px);overflow:hidden}
+.mp-campus-chat-head{padding:12px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mp-campus-chat-head strong{font-size:15px}
+.mp-campus-chat-head small{display:block;font-size:11px;color:var(--muted-foreground);margin-top:2px}
+.mp-campus-chat-head .online-pill{font-size:11px;border-radius:999px;padding:3px 8px;background:var(--secondary);color:var(--foreground);white-space:nowrap}
+.mp-campus-chat-list{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.mp-campus-msg{font-size:13px;line-height:1.5;background:var(--muted);border-radius:8px;padding:6px 9px;word-break:break-word}
+.mp-campus-msg.me{border-left:3px solid var(--teacher,#3b5bdb)}
+.mp-campus-msg b{display:block;font-size:11px;color:var(--muted-foreground);margin-bottom:2px}
+.mp-campus-chat-form{display:flex;gap:6px;padding:10px;border-top:1px solid var(--border)}
+.mp-campus-chat-form input{flex:1;min-width:0;border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:13px;background:var(--background);color:var(--foreground)}
+.mp-campus-chat-form button{border:0;border-radius:8px;background:var(--teacher,#3b5bdb);color:#fff;padding:8px 12px;font-size:13px;cursor:pointer}
+.mp-campus-chat-note{padding:0 10px 10px;font-size:11px;color:var(--muted-foreground)}
+
+.mp-campus-editor .field{margin-bottom:10px}
+.mp-campus-editor label{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
+.mp-campus-editor input,.mp-campus-editor select,.mp-campus-editor textarea{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:14px;background:var(--background);color:var(--foreground)}
+.mp-campus-editor textarea{min-height:84px;line-height:1.5}
+.mp-campus-editor .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mp-campus-editor .preview-wrap{display:flex;align-items:center;gap:14px;margin-bottom:14px;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--muted)}
+.mp-campus-editor .preview-canvas{width:64px;height:96px;image-rendering:pixelated;border:2px solid #2b2138;border-radius:4px;background:#d8c8a8}
+.mp-campus-editor .preview-info{font-size:13px;line-height:1.6}
+.mp-campus-npc-list{display:grid;gap:8px;max-height:440px;overflow-y:auto;margin:12px 0}
+.mp-campus-npc-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px}
+.mp-campus-npc-row small{color:var(--muted-foreground)}
+.mp-campus-npc-row .btns{display:flex;gap:6px;flex-shrink:0}
+.mp-campus-npc-row button{font-size:12px;padding:4px 9px;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--foreground);cursor:pointer}
+
+@media(max-width:960px){
+  .mp-campus-layout{grid-template-columns:1fr}
+  .mp-campus-chat{height:260px;max-height:260px}
+}
+@media(max-width:640px){
+  .mp-campus-page{padding:12px 10px 24px}
+  .mp-campus-head h1{font-size:22px}
+  .mp-campus-actions button{font-size:13px;padding:7px 10px}
+  .mp-campus-hud span{font-size:10px;padding:3px 5px}
+  .mp-campus-scene-tag{font-size:11px;padding:4px 7px}
+  .mp-campus-hint{font-size:11px;max-width:54%}
+  .mp-campus-dpad{grid-template-columns:repeat(3,32px);grid-template-rows:repeat(3,32px);gap:2px;right:8px;bottom:8px}
+  .mp-campus-dpad button{font-size:15px}
+  .mp-campus-dialogue{padding:10px 12px;min-height:104px}
+  .mp-campus-dialogue .line{font-size:14px}
+}
