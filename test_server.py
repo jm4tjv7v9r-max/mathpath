@@ -594,6 +594,8 @@ class APITests(unittest.TestCase):
         self.assertTrue(server.query_allowed('/campus-bg-gate.webp', '?v=1'))
         self.assertTrue(server.query_allowed('/campus-hero-sheet.png', '?v=1'))
         self.assertTrue(server.query_allowed('/campus-npc-sheet.png', '?v=1'))
+        self.assertTrue(server.query_allowed('/campus-hero-walk.png', '?v=1'))
+        self.assertTrue(server.query_allowed('/campus-npc-walk.png', '?v=1'))
         self.assertEqual(len(server.CAMPUS_BG_FILES), 11)
         self.assertEqual(by_name['Hanni']['sprite'], 1)
         self.assertEqual(by_name['Danielle']['sprite'], 2)

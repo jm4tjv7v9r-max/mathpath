@@ -42,7 +42,7 @@ const CAMPUS_SCENE_DEFS = {
     exits:[{x:8,y:10,w:4,h:1,to:'hall3',sx:14,sy:6,label:'↓ 返回三樓走廊'}]},
 };
 const CAMPUS_BG_IMAGES = {};
-const CAMPUS_SPRITES = {hero:null, npc:null};
+const CAMPUS_SPRITES = {hero:null, npc:null, heroWalk:null, npcWalk:null};
 const CAMPUS_HAIR_COLORS = {
   dark:'#3b3048', brown:'#6b4734', blonde:'#e2c05a', black:'#24222e', auburn:'#8c4b34', navy:'#344a78'
 };
@@ -120,11 +120,13 @@ async function campusPage(){
       if(CAMPUS_BG_IMAGES[k])return;
       const im=new Image();im.src='/campus-bg-'+k+'.webp?v=1';CAMPUS_BG_IMAGES[k]=im;
     });
-    if(!CAMPUS_SPRITES.hero){const im=new Image();im.src='/campus-hero-sheet.png?v=1';CAMPUS_SPRITES.hero=im;}
-    if(!CAMPUS_SPRITES.npc){const im=new Image();im.src='/campus-npc-sheet.png?v=1';CAMPUS_SPRITES.npc=im;}
+    if(!CAMPUS_SPRITES.hero){const im=new Image();im.src='/campus-hero-sheet.png?v=2';CAMPUS_SPRITES.hero=im;}
+    if(!CAMPUS_SPRITES.npc){const im=new Image();im.src='/campus-npc-sheet.png?v=2';CAMPUS_SPRITES.npc=im;}
+    if(!CAMPUS_SPRITES.heroWalk){const im=new Image();im.src='/campus-hero-walk.png?v=2';CAMPUS_SPRITES.heroWalk=im;}
+    if(!CAMPUS_SPRITES.npcWalk){const im=new Image();im.src='/campus-npc-walk.png?v=2';CAMPUS_SPRITES.npcWalk=im;}
     campus={scene:'gate', px:10*CAMPUS_TILE+16, py:10*CAMPUS_TILE+16, face:'up', target:null,
       npcs:data.npcs||[], character:data.character||{}, online:data.online||[], chat:[],
-      minutes:8*60, dlg:null, lastSent:0, polling:false, moved:false, left:false};
+      minutes:8*60, dlg:null, lastSent:0, polling:false, moved:false, walking:false, left:false};
     campus.chat=data.chat||[];
     $('#campus-who').textContent='角色的名字：'+(campus.character.name||S.user.name);
     campusRender();
@@ -245,6 +247,7 @@ function campusStep(now){
     if(dist<5)campus.target=null;
     else{dx=vx/dist;dy=vy/dist;}
   }
+  const fromX=campus.px, fromY=campus.py;
   if(dx||dy){
     const len=Math.hypot(dx,dy);dx/=len;dy/=len;
     const speed=116*dt;
@@ -266,6 +269,9 @@ function campusStep(now){
       }
     }
   }
+  // 場景切換係瞬間傳送，唔應該播步行幀；正常步行每幀位移遠細於一格。
+  const stepDist=Math.hypot(campus.px-fromX,campus.py-fromY);
+  campus.walking=stepDist>0.01&&stepDist<CAMPUS_TILE/2;
   campus.minutes+=dt*0.5;
   if(campus.minutes>=16*60+30)campus.minutes=8*60;
   campusRender();
@@ -286,7 +292,7 @@ function campusActors(){
   const npcs=(campus.npcs||[]).filter(n=>n.scene===campus.scene)
     .map(n=>({...n,x:n.x*CAMPUS_TILE+16,y:n.y*CAMPUS_TILE+16,isNpc:true}));
   const others=(campus.online||[]).filter(o=>o.scene===campus.scene&&o.userId!==S.user.id)
-    .map(o=>({...o,x:o.x*CAMPUS_TILE+16,y:o.y*CAMPUS_TILE+16,isPlayer:true,
+    .map(o=>({...o,sprite:o.sprite||0,x:o.x*CAMPUS_TILE+16,y:o.y*CAMPUS_TILE+16,isPlayer:true,
       hair:'long',hairColor:'brown',bottom:'skirt',bag:'navy',accessory:'none',mood:'happy'}));
   return npcs.concat(others);
 }
@@ -342,23 +348,40 @@ const CAMPUS_HAIR_SHADE = {
   auburn:['#b56040','#7b3926','#e4966d'],
   navy:['#4b649a','#2b3d68','#84a0d4']
 };
-function campusDrawSprite(ctx,cx,footY,spec,dir,frame,scale=1){
+function campusActorGait(t,seed){
+  // 企定一陣、再踏兩三步，令課室入面嘅 NPC 有生氣但唔會搖來搖去。
+  const phase=(t+seed)%3200;
+  if(phase<2100)return {frame:0,walking:false};
+  return {frame:Math.floor((phase-2100)/230)%2,walking:true};
+}
+function campusDrawSprite(ctx,cx,footY,spec,dir,frame,scale=1,walking=false){
   const hero=CAMPUS_SPRITES.hero, npc=CAMPUS_SPRITES.npc;
+  const heroWalk=CAMPUS_SPRITES.heroWalk, npcWalk=CAMPUS_SPRITES.npcWalk;
+  const idx=Math.max(0,Math.min(5,Number(spec&&spec.sprite)||0));
+  const f=frame?1:0;
   const w=Math.round(64*scale), h=Math.round(96*scale);
-  const dx=Math.round(cx-w/2), dy=Math.round(footY-h+2)-((frame||0)?1:0);
+  const dx=Math.round(cx-w/2), dy=Math.round(footY-h+2)-((walking&&f)?1:0);
   ctx.fillStyle='rgba(30,22,48,.30)';
   ctx.fillRect(Math.round(cx-10*scale),Math.round(footY-3),Math.round(20*scale),Math.round(4*scale));
   const ready=im=>im&&im.complete&&im.naturalWidth;
-  if(dir==='up'&&ready(hero)){
-    ctx.drawImage(hero,64,0,64,96,dx,dy,w,h);return;
+  if(!spec||!spec.isNpc){
+    const dirIdx={up:1,left:2,right:3}[dir];
+    if(dirIdx&&walking&&ready(heroWalk)){
+      ctx.drawImage(heroWalk,(dirIdx*2+f)*64,0,64,96,dx,dy,w,h);return;
+    }
+    if(dir==='up'&&ready(hero)){
+      ctx.drawImage(hero,64,0,64,96,dx,dy,w,h);return;
+    }
+    if(dir==='left'&&ready(hero)){
+      ctx.drawImage(hero,128,0,64,96,dx,dy,w,h);return;
+    }
+    if(dir==='right'&&ready(hero)){
+      ctx.drawImage(hero,192,0,64,96,dx,dy,w,h);return;
+    }
   }
-  if(dir==='left'&&ready(hero)){
-    ctx.drawImage(hero,128,0,64,96,dx,dy,w,h);return;
+  if(walking&&ready(npcWalk)){
+    ctx.drawImage(npcWalk,(idx*2+f)*64,0,64,96,dx,dy,w,h);return;
   }
-  if(dir==='right'&&ready(hero)){
-    ctx.drawImage(hero,192,0,64,96,dx,dy,w,h);return;
-  }
-  const idx=Math.max(0,Math.min(5,Number(spec&&spec.sprite)||0));
   if(ready(npc)){
     ctx.drawImage(npc,idx*64,0,64,96,dx,dy,w,h);return;
   }
@@ -394,12 +417,14 @@ function campusRender(){
   }
   const people=campusActors().map(a=>({...a,py:a.y})).concat([{name:'你',py:campus.py,isSelf:true}]);
   people.sort((a,b)=>a.py-b.py);
-  const frame=Math.floor(t/220)%2;
+  const frame=Math.floor(t/190)%2;
   for(const a of people){
     if(a.isSelf){
-      campusDrawSprite(ctx,campus.px,campus.py,campus.character,campus.face,frame);
+      campusDrawSprite(ctx,campus.px,campus.py,campus.character,campus.face,
+        campus.walking?frame:0,1,!!campus.walking);
     }else{
-      campusDrawSprite(ctx,a.x,a.y,a,a.face||'down',0);
+      const gait=campusActorGait(t,Math.round(a.x*7+a.y*13+(a.id||0)*97));
+      campusDrawSprite(ctx,a.x,a.y,a,a.face||'down',gait.frame,1,gait.walking);
       const label=a.name||'老師';
       ctx.font='600 11px system-ui,sans-serif';
       const tw=ctx.measureText(label).width;

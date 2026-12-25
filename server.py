@@ -488,7 +488,9 @@ def save_topic_tree(db, tree):
 CAMPUS_META_KEY = 'campus_npcs_v4'
 CAMPUS_BG_FILES = tuple('campus-bg-%s.webp' % k for k in (
     'gate', 'lobby', 'canteen', 'hall2', 'hall3', 'class1', 'math', 'library', 'lab', 'art', 'music'))
-CAMPUS_STATIC_FILES = CAMPUS_BG_FILES + ('campus-hero-sheet.png', 'campus-npc-sheet.png')
+CAMPUS_STATIC_FILES = CAMPUS_BG_FILES + (
+    'campus-hero-sheet.png', 'campus-npc-sheet.png',
+    'campus-hero-walk.png', 'campus-npc-walk.png')
 CAMPUS_SCENES = {
     'gate': '學校大門外', 'lobby': '一樓大堂', 'canteen': '食堂與小食部',
     'hall2': '二樓走廊', 'class1': '本班課室', 'math': '數學教室', 'library': '圖書館',
@@ -11673,11 +11675,14 @@ class Application:
         def online_of(db):
             now = time.time()
             db.execute('DELETE FROM campus_presence WHERE updated_at < ?', (now - 60,))
-            rows = db.execute('''SELECT p.user_id, p.scene, p.x, p.y, p.face, p.updated_at, u.name
+            rows = db.execute('''SELECT p.user_id, p.scene, p.x, p.y, p.face, p.updated_at, u.name,
+                                        COALESCE(c.sprite, 0) AS sprite
                                  FROM campus_presence p JOIN users u ON u.id = p.user_id
+                                 LEFT JOIN campus_characters c ON c.user_id = p.user_id
                                  ORDER BY p.updated_at DESC''').fetchall()
             return [{'userId': r['user_id'], 'name': r['name'], 'scene': r['scene'],
-                     'x': r['x'], 'y': r['y'], 'face': r['face']} for r in rows]
+                     'x': r['x'], 'y': r['y'], 'face': r['face'],
+                     'sprite': r['sprite']} for r in rows]
 
         def chat_of(db, sc):
             if not sc:
