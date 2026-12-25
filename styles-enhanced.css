@@ -1684,7 +1684,7 @@ html[data-theme="night"] .mp-own-rank{background:#302544;color:#c9b8e6}
 .mp-bank-symbol{display:grid;place-items:center;flex:0 0 43px;width:43px;height:43px;border-radius:12px;background:#eee5fb;color:#6c40b0;font:700 18px/1 Georgia,serif}
 .mp-bank-symbol.tone-1,.mp-bank-category:nth-child(3n+2) .mp-bank-symbol{background:#e5effd;color:#3675bf}
 .mp-bank-symbol.tone-2,.mp-bank-category:nth-child(3n) .mp-bank-symbol{background:#e2f4e9;color:#3a8b69}
-.mp-bank-category:nth-child(6) .mp-bank-symbol{font-size:11px;letter-spacing:-.5px}
+.mp-bank-category:nth-child(9n+6) .mp-bank-symbol{font-size:11px;letter-spacing:-.5px}
 .mp-bank-category-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
 .mp-bank-category-copy strong{overflow:hidden;color:#392551;font-size:11px;font-weight:750;text-overflow:ellipsis;white-space:nowrap}
 .mp-bank-category-copy small{color:#82758f;font-size:9px}
@@ -3275,7 +3275,7 @@ html[data-role] .mp-bank-category-head h2{font-size:22px!important}
 html[data-role] .mp-bank-category-head .small-text{font-size:16px!important}
 html[data-role] .mp-bank-category{min-height:80px!important;padding:12px 38px 12px 12px!important;gap:12px!important}
 html[data-role] .mp-bank-category .mp-bank-symbol{flex:0 0 48px!important;width:48px!important;height:48px!important;font-size:24px!important;border-radius:13px!important}
-html[data-role] .mp-bank-category:nth-child(6) .mp-bank-symbol{font-size:14px!important}
+html[data-role] .mp-bank-category:nth-child(9n+6) .mp-bank-symbol{font-size:14px!important}
 html[data-role] .mp-bank-category-copy{gap:3px!important}
 html[data-role] .mp-bank-category-copy strong{font-size:16px!important;line-height:1.3!important}
 html[data-role] .mp-bank-category-copy small{font-size:13px!important}
@@ -3306,15 +3306,66 @@ html[data-role] .mode-checks .checkbox-line input{width:20px!important;height:20
 
 /* 智能題庫：多層知識分類卡片比照首頁 PPT 式逐項彈出（backwards：結束後交回原樣式，hover 不受影響） */
 html[data-role] .mp-bank-category-grid .mp-bank-category{animation:mpPptPopIn .55s cubic-bezier(.2,.9,.3,1.2) backwards}
-html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(1){animation-delay:.10s}
-html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(2){animation-delay:.18s}
-html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(3){animation-delay:.26s}
-html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(4){animation-delay:.34s}
-html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(5){animation-delay:.42s}
-html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(6){animation-delay:.50s}
-html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(7){animation-delay:.58s}
-html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(8){animation-delay:.66s}
-html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(9){animation-delay:.74s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(1){animation-delay:0.080s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(2){animation-delay:0.118s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(3){animation-delay:0.156s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(4){animation-delay:0.194s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(5){animation-delay:0.232s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(6){animation-delay:0.270s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(7){animation-delay:0.308s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(8){animation-delay:0.346s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(9){animation-delay:0.384s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(10){animation-delay:0.422s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(11){animation-delay:0.460s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(12){animation-delay:0.498s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(13){animation-delay:0.536s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(14){animation-delay:0.574s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(15){animation-delay:0.612s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(16){animation-delay:0.650s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(17){animation-delay:0.688s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(18){animation-delay:0.726s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(19){animation-delay:0.764s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(20){animation-delay:0.802s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(21){animation-delay:0.840s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(22){animation-delay:0.878s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(23){animation-delay:0.916s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(24){animation-delay:0.954s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(25){animation-delay:0.992s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(26){animation-delay:1.030s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(27){animation-delay:1.068s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(28){animation-delay:1.106s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(29){animation-delay:1.144s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(30){animation-delay:1.182s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(31){animation-delay:1.220s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(32){animation-delay:1.258s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(33){animation-delay:1.296s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(34){animation-delay:1.334s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(35){animation-delay:1.372s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(36){animation-delay:1.410s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(37){animation-delay:1.448s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(38){animation-delay:1.486s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(39){animation-delay:1.524s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(40){animation-delay:1.562s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(41){animation-delay:1.600s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(42){animation-delay:1.638s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(43){animation-delay:1.676s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(44){animation-delay:1.714s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(45){animation-delay:1.752s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(46){animation-delay:1.790s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(47){animation-delay:1.828s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(48){animation-delay:1.866s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(49){animation-delay:1.904s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(50){animation-delay:1.942s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(51){animation-delay:1.980s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(52){animation-delay:2.018s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(53){animation-delay:2.056s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(54){animation-delay:2.094s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(55){animation-delay:2.132s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(56){animation-delay:2.170s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(57){animation-delay:2.208s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(58){animation-delay:2.246s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(59){animation-delay:2.284s}
+html[data-role] .mp-bank-category-grid .mp-bank-category:nth-child(60){animation-delay:2.322s}
 
 /* ═══════════════════════════════════════════════════════════════
    全站逐項動態展示：所有頁面比照首頁 PPT 式依次彈出／淡入上移
@@ -3742,4 +3793,21 @@ html[data-role] #main .fade-in:not(.mp-home-show) .practice-setup>.panel-heading
 @media(max-width:640px){
   .topics-manager .tm-add .form-grid{grid-template-columns:1fr}
   .topics-manager .tm-sub-row{flex-wrap:wrap}
+}
+
+/* 顯示全部 29 個分類：平板／手機縮減卡片內距與符號，並允許長名稱換行，避免省略號截斷 */
+@media(max-width:900px){
+  html[data-role] .mp-bank-category{min-height:64px!important;padding:8px 28px 8px 8px!important;gap:7px!important}
+  html[data-role] .mp-bank-category .mp-bank-symbol{flex:0 0 34px!important;width:34px!important;height:34px!important;font-size:18px!important;border-radius:10px!important}
+  html[data-role] .mp-bank-category:nth-child(9n+6) .mp-bank-symbol{font-size:11px!important}
+  html[data-role] .mp-bank-category-copy{gap:2px!important}
+  html[data-role] .mp-bank-category-copy strong{font-size:13px!important;line-height:1.25!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+  html[data-role] .mp-bank-category-copy small{font-size:11px!important}
+  html[data-role] .mp-bank-category .mp-feature-arrow{width:20px!important;height:20px!important;right:5px!important}
+  html[data-role] .mp-bank-category .mp-feature-arrow .icon{width:11px!important;height:11px!important}
+}
+@media(max-width:640px){
+  html[data-role] .mp-bank-category{min-height:60px!important;padding:8px 26px 8px 8px!important;gap:6px!important}
+  html[data-role] .mp-bank-category .mp-bank-symbol{flex:0 0 30px!important;width:30px!important;height:30px!important;font-size:16px!important}
+  html[data-role] .mp-bank-category-copy strong{font-size:12px!important}
 }
