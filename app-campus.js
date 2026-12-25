@@ -42,6 +42,7 @@ const CAMPUS_SCENE_DEFS = {
     exits:[{x:8,y:10,w:4,h:1,to:'hall3',sx:14,sy:6,label:'↓ 返回三樓走廊'}]},
 };
 const CAMPUS_BG_IMAGES = {};
+const CAMPUS_SPRITES = {hero:null, npc:null};
 const CAMPUS_HAIR_COLORS = {
   dark:'#3b3048', brown:'#6b4734', blonde:'#e2c05a', black:'#24222e', auburn:'#8c4b34', navy:'#344a78'
 };
@@ -119,6 +120,8 @@ async function campusPage(){
       if(CAMPUS_BG_IMAGES[k])return;
       const im=new Image();im.src='/campus-bg-'+k+'.webp?v=1';CAMPUS_BG_IMAGES[k]=im;
     });
+    if(!CAMPUS_SPRITES.hero){const im=new Image();im.src='/campus-hero-sheet.png?v=1';CAMPUS_SPRITES.hero=im;}
+    if(!CAMPUS_SPRITES.npc){const im=new Image();im.src='/campus-npc-sheet.png?v=1';CAMPUS_SPRITES.npc=im;}
     campus={scene:'gate', px:10*CAMPUS_TILE+16, py:10*CAMPUS_TILE+16, face:'up', target:null,
       npcs:data.npcs||[], character:data.character||{}, online:data.online||[], chat:[],
       minutes:8*60, dlg:null, lastSent:0, polling:false, moved:false, left:false};
@@ -339,69 +342,30 @@ const CAMPUS_HAIR_SHADE = {
   auburn:['#b56040','#7b3926','#e4966d'],
   navy:['#4b649a','#2b3d68','#84a0d4']
 };
-function campusDrawChar(ctx,cx,footY,spec,dir,frame,scale=2){
-  const hs=CAMPUS_HAIR_SHADE[spec.hairColor]||CAMPUS_HAIR_SHADE.dark;
-  const hair=hs[0],hairDark=hs[1],hairLight=hs[2];
-  const bag=CAMPUS_BAGS[spec.bag]||CAMPUS_BAGS.navy;
-  const outline='#241c38', skin='#f7d2b2', skinShade='#dfa988', blush='#e99b96';
-  const shirt='#fbfbff',shirtShade='#d5d9ea',collar='#e9ebf5';
-  const cloth=spec.bottom==='trousers'?'#4c5068':'#4c4e66',clothDark='#37394e',trim='#9a86d1';
-  const ox=Math.round(cx-8*scale), oy=Math.round(footY-24*scale);
-  const p=(gx,gy,gw,gh,c)=>{ctx.fillStyle=c;ctx.fillRect(ox+gx*scale,oy+gy*scale,gw*scale,gh*scale);};
-  const style=spec.hair||'long', acc=spec.accessory||'none';
-  ctx.fillStyle='rgba(30,22,48,.32)';ctx.fillRect(Math.round(cx-10),Math.round(footY-3),20,5);
-  ctx.fillStyle='rgba(30,22,48,.14)';ctx.fillRect(Math.round(cx-14),Math.round(footY-2),28,3);
-  if(dir==='up'||dir==='left'||dir==='right'){
-    const bx=dir==='left'?11:dir==='right'?1:3;
-    p(bx,10,3,7,outline);p(bx+1,11,1,5,bag);p(bx+1,11,1,1,'#1e2b57');
+function campusDrawSprite(ctx,cx,footY,spec,dir,frame,scale=1){
+  const hero=CAMPUS_SPRITES.hero, npc=CAMPUS_SPRITES.npc;
+  const w=Math.round(64*scale), h=Math.round(96*scale);
+  const dx=Math.round(cx-w/2), dy=Math.round(footY-h+2)-((frame||0)?1:0);
+  ctx.fillStyle='rgba(30,22,48,.30)';
+  ctx.fillRect(Math.round(cx-10*scale),Math.round(footY-3),Math.round(20*scale),Math.round(4*scale));
+  const ready=im=>im&&im.complete&&im.naturalWidth;
+  if(dir==='up'&&ready(hero)){
+    ctx.drawImage(hero,64,0,64,96,dx,dy,w,h);return;
   }
-  const sw=frame?1:0;
-  p(4,20,3,4,outline);p(9,20+sw,3,4,outline);
-  p(5,20,2,2,'#38406b');p(10,20+sw,2,2,'#38406b');
-  p(5,22,2,2,'#6b4a35');p(10,22+sw,2,2,'#6b4a35');
-  p(5,22,1,1,'#9b7354');p(10,22+sw,1,1,'#9b7354');
-  if(spec.bottom==='trousers'){
-    p(3,15,10,7,outline);p(4,15,3,6,cloth);p(9,15,3,6,cloth);
-    p(4,15,3,1,trim);p(9,15,3,1,trim);p(6,16,1,5,clothDark);p(11,16,1,5,clothDark);
-  }else{
-    p(3,15,10,6,outline);p(4,15,8,3,cloth);p(3,18,10,2,cloth);
-    p(5,16,1,4,clothDark);p(8,16,1,4,clothDark);p(11,16,1,4,clothDark);
-    p(3,20,10,1,trim);
+  if(dir==='left'&&ready(hero)){
+    ctx.drawImage(hero,128,0,64,96,dx,dy,w,h);return;
   }
-  p(3,9,10,7,outline);p(4,9,8,6,shirt);p(10,9,2,6,shirtShade);
-  p(4,9,3,1,collar);p(9,9,3,1,collar);
-  p(7,9,2,1,'#4b3d8f');p(6,10,4,2,'#4b3d8f');
-  p(7,10,1,1,'#b59be8');p(9,11,1,1,'#b59be8');p(7,12,2,1,'#342a66');
-  p(2,10+sw,2,6,outline);p(12,10-sw,2,6,outline);
-  p(2,10+sw,2,4,shirt);p(12,10-sw,2,4,shirt);
-  p(2,14+sw,2,2,skin);p(12,14-sw,2,2,skin);
-  p(3,0,10,10,outline);
-  p(4,2,8,7,skin);p(10,2,2,7,skinShade);
-  p(3,1,10,4,hair);p(4,4,8,1,hairDark);p(5,1,4,1,hairLight);p(6,2,2,1,hairLight);
-  if(style==='long'){
-    p(2,3,2,11,outline);p(3,3,1,10,hair);p(12,3,2,11,outline);p(12,3,1,10,hairDark);
-  }else if(style==='bob'){
-    p(2,3,2,7,outline);p(3,3,1,6,hair);p(12,3,2,7,outline);p(12,3,1,6,hairDark);
-  }else if(style==='bangs'){
-    p(4,4,8,2,hair);p(5,4,4,1,hairLight);
-  }else if(style==='ponytail'){
-    if(dir==='up'){p(2,5,2,7,outline);p(2,5,1,6,hair);}
-    else{p(12,4,3,9,outline);p(12,4,2,8,hair);p(12,4,1,2,'#9a86d1');}
+  if(dir==='right'&&ready(hero)){
+    ctx.drawImage(hero,192,0,64,96,dx,dy,w,h);return;
   }
-  if(dir==='down'){
-    p(5,6,1,2,outline);p(10,6,1,2,outline);
-    p(4,8,1,1,blush);p(11,8,1,1,blush);p(7,8,2,1,'#c77f74');
-  }else if(dir==='left'){
-    p(5,6,1,2,outline);p(4,8,1,1,blush);
-  }else if(dir==='right'){
-    p(10,6,1,2,outline);p(11,8,1,1,blush);
+  const idx=Math.max(0,Math.min(5,Number(spec&&spec.sprite)||0));
+  if(ready(npc)){
+    ctx.drawImage(npc,idx*64,0,64,96,dx,dy,w,h);return;
   }
-  if(acc==='clip'){p(10,2,2,1,'#f4c94e');p(10,3,1,1,'#fff0a8');}
-  if(acc==='books'){p(5,12,6,3,outline);p(6,12,4,2,'#3b5bdb');p(6,14,4,1,'#f1ecff');}
-  if(acc==='note'){p(6,12,4,3,outline);p(6,12,4,2,'#fffdf2');}
-  if(acc==='headphones'){p(3,3,1,5,outline);p(12,3,1,5,outline);p(4,1,8,1,outline);p(4,3,1,3,'#6c5ca8');p(11,3,1,3,'#6c5ca8');}
-  if(acc==='tray'){p(3,13,10,2,outline);p(4,13,8,1,'#b9c3d6');p(5,12,3,1,'#f2b24c');}
-  if(acc==='pen')p(12,12,1,4,'#3b5bdb');
+  if(ready(hero)){
+    ctx.drawImage(hero,0,0,64,96,dx,dy,w,h);return;
+  }
+  ctx.fillStyle='#8c7bc9';ctx.fillRect(Math.round(cx-10),Math.round(footY-40),20,40);
 }
 function campusDrawArrow(ctx,x,y,dir,t){
   ctx.save();ctx.globalAlpha=0.55+0.35*Math.sin(t/260);
@@ -433,21 +397,21 @@ function campusRender(){
   const frame=Math.floor(t/220)%2;
   for(const a of people){
     if(a.isSelf){
-      campusDrawChar(ctx,campus.px,campus.py,campus.character,campus.face,frame);
+      campusDrawSprite(ctx,campus.px,campus.py,campus.character,campus.face,frame);
     }else{
-      campusDrawChar(ctx,a.x,a.y,a,a.face||'down',0);
+      campusDrawSprite(ctx,a.x,a.y,a,a.face||'down',0);
       const label=a.name||'老師';
       ctx.font='600 11px system-ui,sans-serif';
       const tw=ctx.measureText(label).width;
-      const bx=Math.round(a.x-tw/2-5),by=Math.round(a.y-58);
+      const bx=Math.round(a.x-tw/2-5),by=Math.round(a.y-106);
       ctx.fillStyle='#241c38';ctx.fillRect(bx-1,by-1,tw+12,17);
       ctx.fillStyle='#2b2448';ctx.fillRect(bx,by,tw+10,15);
       ctx.fillStyle='#f3f0ff';ctx.fillText(label,bx+5,by+11);
       if(a.mood){
-        ctx.fillStyle='#241c38';ctx.fillRect(Math.round(a.x+10),Math.round(a.y-68),17,17);
-        ctx.fillStyle='#fffdf2';ctx.fillRect(Math.round(a.x+11),Math.round(a.y-67),15,15);
+        ctx.fillStyle='#241c38';ctx.fillRect(Math.round(a.x+10),Math.round(a.y-118),17,17);
+        ctx.fillStyle='#fffdf2';ctx.fillRect(Math.round(a.x+11),Math.round(a.y-117),15,15);
         ctx.fillStyle='#4b3d8f';ctx.font='600 11px system-ui,sans-serif';
-        ctx.fillText(CAMPUS_MOOD_MARK[a.mood]||'！',Math.round(a.x+15),Math.round(a.y-56));
+        ctx.fillText(CAMPUS_MOOD_MARK[a.mood]||'！',Math.round(a.x+15),Math.round(a.y-106));
       }
     }
   }
@@ -458,28 +422,27 @@ function campusRender(){
 function campusOptions(list,current){
   return list.map(([v,l])=>`<option value="${esc(v)}"${v===current?' selected':''}>${esc(l)}</option>`).join('');
 }
+const CAMPUS_SPRITE_OPTIONS=[[0,'長棕髮女生'],[1,'黑波波頭女生'],[2,'金長髮女生'],[3,'耳機黑髮女生'],[4,'黑馬尾女生'],[5,'短髮男生']];
 function campusCharacterModal(){
   const c=campus.character||{};
   modal(`<div class="mp-campus-editor" id="campus-char-editor">
     <p class="eyebrow">CHARACTER SETUP</p><h2>設定我的校園角色</h2>
-    <p class="modal-intro">只限教師帳號使用，設定會保存在伺服器，其他老師見到你時會顯示呢個造型。</p>
+    <p class="modal-intro">只限教師帳號使用，設定會保存在伺服器，其他老師見到你時會顯示呢個 16-bit 造型。</p>
     <div class="preview-wrap"><canvas class="preview-canvas" id="campus-char-preview" width="64" height="96"></canvas>
       <div class="preview-info"><strong id="campus-char-preview-name">${esc(c.name||S.user.name)}</strong><br>白短袖翻領上衣、深藍紫格紋領結、深灰裙／褲<br><small>16-bit 像素造型 · 不顯示真實姓名或校徽</small></div></div>
     <div class="field"><label for="cc-name">顯示名稱（建議用暱稱）</label><input id="cc-name" maxlength="20" value="${esc(c.name||S.user.name)}"></div>
-    <div class="row"><div class="field"><label for="cc-hair">髮型</label><select id="cc-hair">${campusOptions(CAMPUS_LABELS.hair,c.hair||'long')}</select></div>
-    <div class="field"><label for="cc-color">髮色</label><select id="cc-color">${campusOptions(CAMPUS_LABELS.hairColor,c.hairColor||'dark')}</select></div></div>
-    <div class="row"><div class="field"><label for="cc-bottom">下裝</label><select id="cc-bottom">${campusOptions(CAMPUS_LABELS.bottom,c.bottom||'skirt')}</select></div>
-    <div class="field"><label for="cc-bag">書包顏色</label><select id="cc-bag">${campusOptions(CAMPUS_LABELS.bag,c.bag||'navy')}</select></div></div>
+    <div class="field"><label for="cc-sprite">角色造型</label><select id="cc-sprite">${campusOptions(CAMPUS_SPRITE_OPTIONS,Number(c.sprite||0))}</select></div>
     <div class="modal-actions"><button type="button" class="secondary" id="cc-cancel">取消</button><button type="button" class="primary" id="cc-save">儲存角色</button></div>
   </div>`);
-  const read=()=>({name:$('#cc-name').value.trim(),hair:$('#cc-hair').value,hairColor:$('#cc-color').value,bottom:$('#cc-bottom').value,bag:$('#cc-bag').value});
+  const read=()=>({name:$('#cc-name').value.trim(),sprite:Number($('#cc-sprite').value)});
   const paint=()=>{
     const cv=$('#campus-char-preview');const ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
     ctx.fillStyle='#d8c8a8';ctx.fillRect(0,0,64,96);
-    campusDrawChar(ctx,32,92,{...read(),accessory:'none'},'down',0,3);
-    $('#campus-char-preview-name').textContent=read().name||S.user.name;
+    const v=read();
+    campusDrawSprite(ctx,32,94,{...v,hair:'long',hairColor:'dark',bottom:'skirt',bag:'navy'},'down',0,0.92);
+    $('#campus-char-preview-name').textContent=v.name||S.user.name;
   };
-  ['#cc-name','#cc-hair','#cc-color','#cc-bottom','#cc-bag'].forEach(s=>$(s).oninput=paint);
+  ['#cc-name','#cc-sprite'].forEach(s=>$(s).oninput=paint);
   paint();
   $('#cc-cancel').onclick=closeModal;
   $('#cc-save').onclick=async()=>{
@@ -525,7 +488,7 @@ function campusNpcModal(){
 }
 function campusNpcEditModal(npc){
   const isNew=!npc;
-  const n=npc||{id:'npc_'+Date.now().toString(36),name:'新同學',scene:'class1',x:8,y:8,hair:'long',hairColor:'brown',bottom:'skirt',bag:'navy',accessory:'none',mood:'happy',lines:['你好呀！一齊傾下偈？']};
+  const n=npc||{id:'npc_'+Date.now().toString(36),name:'新同學',scene:'class1',x:8,y:8,hair:'long',hairColor:'brown',bottom:'skirt',bag:'navy',accessory:'none',mood:'happy',sprite:0,lines:['你好呀！一齊傾下偈？']};
   const sceneOptions=Object.entries(CAMPUS_SCENE_DEFS).map(([k,v])=>[k,v.name]);
   modal(`<div class="mp-campus-editor">
     <p class="eyebrow">${isNew?'NEW NPC':'EDIT NPC'}</p><h2>${isNew?'新增':'修改'}角色</h2>
@@ -539,7 +502,8 @@ function campusNpcEditModal(npc){
     <div class="field"><label for="ne-color">髮色</label><select id="ne-color">${campusOptions(CAMPUS_LABELS.hairColor,n.hairColor)}</select></div></div>
     <div class="row"><div class="field"><label for="ne-bottom">下裝</label><select id="ne-bottom">${campusOptions(CAMPUS_LABELS.bottom,n.bottom)}</select></div>
     <div class="field"><label for="ne-bag">書包</label><select id="ne-bag">${campusOptions(CAMPUS_LABELS.bag,n.bag)}</select></div></div>
-    <div class="field"><label for="ne-acc">隨身物品</label><select id="ne-acc">${campusOptions(CAMPUS_LABELS.accessory,n.accessory)}</select></div>
+    <div class="row"><div class="field"><label for="ne-acc">隨身物品</label><select id="ne-acc">${campusOptions(CAMPUS_LABELS.accessory,n.accessory)}</select></div>
+    <div class="field"><label for="ne-sprite">角色造型</label><select id="ne-sprite">${campusOptions(CAMPUS_SPRITE_OPTIONS,Number(n.sprite||0))}</select></div></div>
     <div class="field"><label for="ne-lines">對話（每行一句，最多 5 句）</label><textarea id="ne-lines">${esc((n.lines||[]).join('\n'))}</textarea></div>
     <div class="modal-actions"><button type="button" class="secondary" id="ne-cancel">取消</button><button type="button" class="primary" id="ne-save">儲存</button></div>
   </div>`);
@@ -549,7 +513,7 @@ function campusNpcEditModal(npc){
     const lines=$('#ne-lines').value.split('\n').map(s=>s.trim()).filter(Boolean);
     const payload={id:$('#ne-id').value.trim(),name:$('#ne-name').value.trim(),scene:$('#ne-scene').value,
       x:Number($('#ne-x').value),y:Number($('#ne-y').value),hair:$('#ne-hair').value,hairColor:$('#ne-color').value,
-      bottom:$('#ne-bottom').value,bag:$('#ne-bag').value,accessory:$('#ne-acc').value,mood:$('#ne-mood').value,lines};
+      bottom:$('#ne-bottom').value,bag:$('#ne-bag').value,accessory:$('#ne-acc').value,mood:$('#ne-mood').value,sprite:Number($('#ne-sprite').value),lines};
     try{
       const r=await api('/api/campus',{action:isNew?'add_npc':'update_npc',npc:payload});
       campus.npcs=r.npcs;campusRender();campusNpcModal();toast(r.note);

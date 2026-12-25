@@ -167,7 +167,7 @@ def query_allowed(path, query):
                 '/mathpath-teacher-bg.webp', '/mathpath-teacher-bg-02.webp',
                 '/mathpath-teacher-bg-03.webp', '/mathpath-teacher-bg-04.webp',
                 '/mathpath-teacher-bg-05.webp', '/mathpath-teacher-bg-06.webp') or path in tuple(
-                    '/' + f for f in CAMPUS_BG_FILES):
+                    '/' + f for f in CAMPUS_STATIC_FILES):
         return True
     return not query or path in QUERY_PATHS or bool(
         re.fullmatch(r'/api/paper-grades/drafts/[1-9]\d{0,17}/pages', path)
@@ -485,9 +485,10 @@ def save_topic_tree(db, tree):
     return clean
 
 # ── 校園冒險（Phase 1：只限教師帳號）──
-CAMPUS_META_KEY = 'campus_npcs_v3'
+CAMPUS_META_KEY = 'campus_npcs_v4'
 CAMPUS_BG_FILES = tuple('campus-bg-%s.webp' % k for k in (
     'gate', 'lobby', 'canteen', 'hall2', 'hall3', 'class1', 'math', 'library', 'lab', 'art', 'music'))
+CAMPUS_STATIC_FILES = CAMPUS_BG_FILES + ('campus-hero-sheet.png', 'campus-npc-sheet.png')
 CAMPUS_SCENES = {
     'gate': '學校大門外', 'lobby': '一樓大堂', 'canteen': '食堂與小食部',
     'hall2': '二樓走廊', 'class1': '本班課室', 'math': '數學教室', 'library': '圖書館',
@@ -545,24 +546,25 @@ def campus_clean_npc(raw):
         'bag': campus_choice(raw.get('bag', 'navy'), CAMPUS_BAGS, '書包顏色'),
         'accessory': campus_choice(raw.get('accessory', 'none'), CAMPUS_ACCESSORIES, '隨身物品'),
         'mood': campus_choice(raw.get('mood', 'happy'), CAMPUS_MOODS, '心情'),
+        'sprite': max(0, min(5, int(raw.get('sprite', 0) or 0))),
         'lines': clean_lines,
     }
 
 
 DEFAULT_CAMPUS_NPCS = [
-    {'id': 'ah_ching', 'name': '阿晴', 'scene': 'class1', 'x': 5, 'y': 9, 'hair': 'ponytail', 'hairColor': 'brown', 'bottom': 'skirt', 'bag': 'plum', 'accessory': 'note', 'mood': 'happy', 'lines': ['喂！上堂唔好瞓呀，呢張紙條俾你～', '放學一齊去小食部？我請你飲嘢！']},
-    {'id': 'chi_ming', 'name': '志明', 'scene': 'class1', 'x': 14, 'y': 9, 'hair': 'short', 'hairColor': 'black', 'bottom': 'trousers', 'bag': 'navy', 'accessory': 'books', 'mood': 'calm', 'lines': ['功課收齊未呀？班長要交去教員室。', '你今日嘅數學筆記好清楚，可以借我對下嗎？']},
-    {'id': 'zi_hin', 'name': '子軒', 'scene': 'math', 'x': 9, 'y': 9, 'hair': 'bangs', 'hairColor': 'black', 'bottom': 'trousers', 'bag': 'teal', 'accessory': 'pen', 'mood': 'calm', 'lines': ['呢題我卡咗好耐，一齊拆下佢好唔好？', '先揾已知條件，再諗用邊個公式，唔好急。']},
-    {'id': 'su_ning', 'name': '書宁', 'scene': 'library', 'x': 5, 'y': 9, 'hair': 'long', 'hairColor': 'dark', 'bottom': 'skirt', 'bag': 'navy', 'accessory': 'books', 'mood': 'shy', 'lines': ['……噓，圖書館要細聲啲呀。', '我頭先夾錯咗書籤，你有冇見過一本藍色封面嘅書？']},
-    {'id': 'ah_lok', 'name': '阿樂', 'scene': 'lab', 'x': 12, 'y': 9, 'hair': 'short', 'hairColor': 'auburn', 'bottom': 'trousers', 'bag': 'amber', 'accessory': 'none', 'mood': 'excited', 'lines': ['唔好驚！只係試劑打瀉咗啲啲啫～', '快啲幫手，要按次序加返落去先得㗎！']},
-    {'id': 'siu_tung', 'name': '小桐', 'scene': 'art', 'x': 8, 'y': 9, 'hair': 'long', 'hairColor': 'brown', 'bottom': 'skirt', 'bag': 'plum', 'accessory': 'pen', 'mood': 'calm', 'lines': ['幅壁畫仲差少少顏色，你幫我揀下？', '隔壁音樂室有琴聲，聽完再畫啦～']},
-    {'id': 'kin_zai', 'name': '健仔', 'scene': 'canteen', 'x': 14, 'y': 8, 'hair': 'short', 'hairColor': 'dark', 'bottom': 'trousers', 'bag': 'teal', 'accessory': 'note', 'mood': 'excited', 'lines': ['數學社招新呀！幫我派傳單俾三位同學啦！', '一齊入去課室搵人啦，我帶路～']},
-    {'id': 'auntie', 'name': '小食部阿姨', 'scene': 'canteen', 'x': 4, 'y': 5, 'hair': 'bob', 'hairColor': 'dark', 'bottom': 'skirt', 'bag': 'navy', 'accessory': 'tray', 'mood': 'happy', 'lines': ['返學攰啦？今日有熱騰騰嘅蛋撻呀～', '慢慢食，上課仲有五分鐘咋。']},
-    {'id': 'minji', 'name': 'Minji', 'scene': 'library', 'x': 13, 'y': 9, 'hair': 'long', 'hairColor': 'brown', 'bottom': 'skirt', 'bag': 'navy', 'accessory': 'books', 'mood': 'calm', 'lines': ['呢本參考書借你，記得下星期一還呀。', '安靜啲坐下啦，我幫你留咗個位。']},
-    {'id': 'hanni', 'name': 'Hanni', 'scene': 'gate', 'x': 11, 'y': 9, 'hair': 'bob', 'hairColor': 'black', 'bottom': 'skirt', 'bag': 'plum', 'accessory': 'clip', 'mood': 'happy', 'lines': ['嗨！新打交道嘅同學？我帶你入去大堂啦～', '上樓梯右轉就係課室，唔會迷路㗎！']},
-    {'id': 'danielle', 'name': 'Danielle', 'scene': 'class1', 'x': 10, 'y': 10, 'hair': 'long', 'hairColor': 'blonde', 'bottom': 'skirt', 'bag': 'amber', 'accessory': 'note', 'mood': 'happy', 'lines': ['上堂傳紙條啦！我啱啱諗到個好笑嘅謎語～', '放學一齊去食堂？聽講今日有蛋撻呀！']},
-    {'id': 'haerin', 'name': 'Haerin', 'scene': 'music', 'x': 11, 'y': 9, 'hair': 'bangs', 'hairColor': 'black', 'bottom': 'skirt', 'bag': 'navy', 'accessory': 'headphones', 'mood': 'calm', 'lines': ['呢段旋律你聽到嗎？分一邊耳機俾你。', '唔使急，跟住拍子一齊彈就得。']},
-    {'id': 'hyein', 'name': 'Hyein', 'scene': 'canteen', 'x': 9, 'y': 8, 'hair': 'ponytail', 'hairColor': 'black', 'bottom': 'skirt', 'bag': 'amber', 'accessory': 'tray', 'mood': 'excited', 'lines': ['我買咗兩份小食，分你一份呀！', '食完去走廊睇社團招新啦，好熱鬧㗎～']},
+    {'id': 'ah_ching', 'name': '阿晴', 'scene': 'class1', 'x': 5, 'y': 9, 'hair': 'ponytail', 'hairColor': 'brown', 'bottom': 'skirt', 'bag': 'plum', 'accessory': 'note', 'mood': 'happy', 'sprite': 1, 'lines': ['喂！上堂唔好瞓呀，呢張紙條俾你～', '放學一齊去小食部？我請你飲嘢！']},
+    {'id': 'chi_ming', 'name': '志明', 'scene': 'class1', 'x': 14, 'y': 9, 'hair': 'short', 'hairColor': 'black', 'bottom': 'trousers', 'bag': 'navy', 'accessory': 'books', 'mood': 'calm', 'sprite': 5, 'lines': ['功課收齊未呀？班長要交去教員室。', '你今日嘅數學筆記好清楚，可以借我對下嗎？']},
+    {'id': 'zi_hin', 'name': '子軒', 'scene': 'math', 'x': 9, 'y': 9, 'hair': 'bangs', 'hairColor': 'black', 'bottom': 'trousers', 'bag': 'teal', 'accessory': 'pen', 'mood': 'calm', 'sprite': 5, 'lines': ['呢題我卡咗好耐，一齊拆下佢好唔好？', '先揾已知條件，再諗用邊個公式，唔好急。']},
+    {'id': 'su_ning', 'name': '書宁', 'scene': 'library', 'x': 5, 'y': 9, 'hair': 'long', 'hairColor': 'dark', 'bottom': 'skirt', 'bag': 'navy', 'accessory': 'books', 'mood': 'shy', 'sprite': 0, 'lines': ['……噓，圖書館要細聲啲呀。', '我頭先夾錯咗書籤，你有冇見過一本藍色封面嘅書？']},
+    {'id': 'ah_lok', 'name': '阿樂', 'scene': 'lab', 'x': 12, 'y': 9, 'hair': 'short', 'hairColor': 'auburn', 'bottom': 'trousers', 'bag': 'amber', 'accessory': 'none', 'mood': 'excited', 'sprite': 5, 'lines': ['唔好驚！只係試劑打瀉咗啲啲啫～', '快啲幫手，要按次序加返落去先得㗎！']},
+    {'id': 'siu_tung', 'name': '小桐', 'scene': 'art', 'x': 8, 'y': 9, 'hair': 'long', 'hairColor': 'brown', 'bottom': 'skirt', 'bag': 'plum', 'accessory': 'pen', 'mood': 'calm', 'sprite': 4, 'lines': ['幅壁畫仲差少少顏色，你幫我揀下？', '隔壁音樂室有琴聲，聽完再畫啦～']},
+    {'id': 'kin_zai', 'name': '健仔', 'scene': 'canteen', 'x': 14, 'y': 8, 'hair': 'short', 'hairColor': 'dark', 'bottom': 'trousers', 'bag': 'teal', 'accessory': 'note', 'mood': 'excited', 'sprite': 5, 'lines': ['數學社招新呀！幫我派傳單俾三位同學啦！', '一齊入去課室搵人啦，我帶路～']},
+    {'id': 'auntie', 'name': '小食部阿姨', 'scene': 'canteen', 'x': 4, 'y': 5, 'hair': 'bob', 'hairColor': 'dark', 'bottom': 'skirt', 'bag': 'navy', 'accessory': 'tray', 'mood': 'happy', 'sprite': 4, 'lines': ['返學攰啦？今日有熱騰騰嘅蛋撻呀～', '慢慢食，上課仲有五分鐘咋。']},
+    {'id': 'minji', 'name': 'Minji', 'scene': 'library', 'x': 13, 'y': 9, 'hair': 'long', 'hairColor': 'brown', 'bottom': 'skirt', 'bag': 'navy', 'accessory': 'books', 'mood': 'calm', 'sprite': 0, 'lines': ['呢本參考書借你，記得下星期一還呀。', '安靜啲坐下啦，我幫你留咗個位。']},
+    {'id': 'hanni', 'name': 'Hanni', 'scene': 'gate', 'x': 11, 'y': 9, 'hair': 'bob', 'hairColor': 'black', 'bottom': 'skirt', 'bag': 'plum', 'accessory': 'clip', 'mood': 'happy', 'sprite': 1, 'lines': ['嗨！新打交道嘅同學？我帶你入去大堂啦～', '上樓梯右轉就係課室，唔會迷路㗎！']},
+    {'id': 'danielle', 'name': 'Danielle', 'scene': 'class1', 'x': 10, 'y': 10, 'hair': 'long', 'hairColor': 'blonde', 'bottom': 'skirt', 'bag': 'amber', 'accessory': 'note', 'mood': 'happy', 'sprite': 2, 'lines': ['上堂傳紙條啦！我啱啱諗到個好笑嘅謎語～', '放學一齊去食堂？聽講今日有蛋撻呀！']},
+    {'id': 'haerin', 'name': 'Haerin', 'scene': 'music', 'x': 11, 'y': 9, 'hair': 'bangs', 'hairColor': 'black', 'bottom': 'skirt', 'bag': 'navy', 'accessory': 'headphones', 'mood': 'calm', 'sprite': 3, 'lines': ['呢段旋律你聽到嗎？分一邊耳機俾你。', '唔使急，跟住拍子一齊彈就得。']},
+    {'id': 'hyein', 'name': 'Hyein', 'scene': 'canteen', 'x': 9, 'y': 8, 'hair': 'ponytail', 'hairColor': 'black', 'bottom': 'skirt', 'bag': 'amber', 'accessory': 'tray', 'mood': 'excited', 'sprite': 4, 'lines': ['我買咗兩份小食，分你一份呀！', '食完去走廊睇社團招新啦，好熱鬧㗎～']},
 ]
 
 CAMPUS_NPC_LIMIT = 40
@@ -6665,7 +6667,7 @@ class Application:
                     user_id INTEGER PRIMARY KEY REFERENCES users(id),
                     name TEXT NOT NULL, hair TEXT NOT NULL DEFAULT 'long',
                     hair_color TEXT NOT NULL DEFAULT 'dark', bottom TEXT NOT NULL DEFAULT 'skirt',
-                    bag TEXT NOT NULL DEFAULT 'navy', updated_at TEXT NOT NULL);
+                    bag TEXT NOT NULL DEFAULT 'navy', sprite INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS campus_presence (
                     user_id INTEGER PRIMARY KEY REFERENCES users(id),
                     scene TEXT NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL,
@@ -6953,6 +6955,9 @@ class Application:
                     db.execute('UPDATE questions SET payload=? WHERE id=?',
                                (json.dumps(data, ensure_ascii=False), row['id']))
                 db.execute('INSERT INTO meta(key,value) VALUES(?,?)', ('qtype_backfilled', '1'))
+            cols = {r['name'] for r in db.execute('PRAGMA table_info(campus_characters)').fetchall()}
+            if cols and 'sprite' not in cols:
+                db.execute('ALTER TABLE campus_characters ADD COLUMN sprite INTEGER NOT NULL DEFAULT 0')
             load_topic_tree(db)
         os.chmod(self.db_path, 0o600)
         self.reload_ai()
@@ -11660,10 +11665,10 @@ class Application:
             row = db.execute('SELECT * FROM campus_characters WHERE user_id=?', (user['id'],)).fetchone()
             if row:
                 return {'name': row['name'], 'hair': row['hair'], 'hairColor': row['hair_color'],
-                        'bottom': row['bottom'], 'bag': row['bag'],
+                        'bottom': row['bottom'], 'bag': row['bag'], 'sprite': row['sprite'],
                         'isDefault': False}
             return {'name': user['name'], 'hair': 'long', 'hairColor': 'dark',
-                    'bottom': 'skirt', 'bag': 'navy', 'isDefault': True}
+                    'bottom': 'skirt', 'bag': 'navy', 'sprite': 0, 'isDefault': True}
 
         def online_of(db):
             now = time.time()
@@ -11698,11 +11703,15 @@ class Application:
             hair_color = campus_choice(body.get('hairColor', 'dark'), CAMPUS_HAIR_COLORS, '髮色')
             bottom = campus_choice(body.get('bottom', 'skirt'), CAMPUS_BOTTOMS, '下裝')
             bag = campus_choice(body.get('bag', 'navy'), CAMPUS_BAGS, '書包顏色')
+            try:
+                sprite = max(0, min(5, int(body.get('sprite', 0) or 0)))
+            except (TypeError, ValueError):
+                fail(400, '角色造型不正確。')
             with self.db() as db:
                 db.execute('''INSERT OR REPLACE INTO campus_characters
-                              (user_id, name, hair, hair_color, bottom, bag, updated_at)
-                              VALUES(?,?,?,?,?,?,?)''',
-                           (user['id'], name, hair, hair_color, bottom, bag,
+                              (user_id, name, hair, hair_color, bottom, bag, sprite, updated_at)
+                              VALUES(?,?,?,?,?,?,?,?)''',
+                           (user['id'], name, hair, hair_color, bottom, bag, sprite,
                             datetime.now(timezone.utc).isoformat()))
                 character = character_of(db)
             return {'ok': True, 'character': character}, headers
@@ -12916,7 +12925,7 @@ class Handler(BaseHTTPRequestHandler):
                 data, etag = self.read_asset(resolved)
                 self.respond_asset(data, vendor_mime[ext], etag, version=asset_version_param)
                 return
-            static.update({'/'+f: (f, 'image/webp') for f in CAMPUS_BG_FILES})
+            static.update({'/'+f: (f, 'image/png' if f.endswith('.png') else 'image/webp') for f in CAMPUS_STATIC_FILES})
             if self.command != 'GET' or path not in static:
                 fail(404, '找不到此資源。')
             name, mime = static[path]

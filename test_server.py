@@ -546,16 +546,16 @@ class APITests(unittest.TestCase):
         # 老師設定自己角色並持久化
         _, r, _ = self.request('POST', '/api/campus',
                                {'action': 'set_character', 'name': '數學老師', 'hair': 'bob',
-                                'hairColor': 'blonde', 'bottom': 'trousers', 'bag': 'teal'},
+                                'hairColor': 'blonde', 'bottom': 'trousers', 'bag': 'teal', 'sprite': 2},
                                cookie=self.teacher, expect=200)
         self.assertEqual(r['character']['name'], '數學老師')
-        self.assertEqual(r['character']['bottom'], 'trousers')
+        self.assertEqual(r['character']['sprite'], 2)
         with self.app.db() as db:
             tid = db.execute("SELECT id FROM users WHERE username='teacher'").fetchone()['id']
-            row = db.execute('SELECT name, hair, hair_color, bottom, bag FROM campus_characters WHERE user_id=?',
+            row = db.execute('SELECT name, hair, hair_color, bottom, bag, sprite FROM campus_characters WHERE user_id=?',
                              (tid,)).fetchone()
-        self.assertEqual((row['name'], row['hair'], row['hair_color'], row['bottom'], row['bag']),
-                         ('數學老師', 'bob', 'blonde', 'trousers', 'teal'))
+        self.assertEqual((row['name'], row['hair'], row['hair_color'], row['bottom'], row['bag'], row['sprite']),
+                         ('數學老師', 'bob', 'blonde', 'trousers', 'teal', 2))
         # 在線位置同步與离开
         _, r, _ = self.request('POST', '/api/campus',
                                {'action': 'presence', 'scene': 'class1', 'x': 8, 'y': 7, 'face': 'down'},
@@ -592,7 +592,12 @@ class APITests(unittest.TestCase):
         self.assertTrue(server.query_allowed('/app-campus.js', '?v=1'))
         self.assertTrue(server.query_allowed('/campus.css', '?v=1'))
         self.assertTrue(server.query_allowed('/campus-bg-gate.webp', '?v=1'))
+        self.assertTrue(server.query_allowed('/campus-hero-sheet.png', '?v=1'))
+        self.assertTrue(server.query_allowed('/campus-npc-sheet.png', '?v=1'))
         self.assertEqual(len(server.CAMPUS_BG_FILES), 11)
+        self.assertEqual(by_name['Hanni']['sprite'], 1)
+        self.assertEqual(by_name['Danielle']['sprite'], 2)
+        self.assertEqual(by_name['Haerin']['sprite'], 3)
         self.assertTrue(server.query_allowed('/api/campus', '?scene=gate'))
 
     def test_competition_topic_exists_with_subtopics(self):
