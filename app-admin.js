@@ -1,3 +1,81 @@
+// 知識分類管理：教師可新增／重新命名／刪除章節與子分類，即時同步全站。
+function topicManagerModal(){
+  if(S.user?.role!=='teacher')return toast('只有教師可以管理章節與子分類。');
+  const render=()=>{
+    const tree=S.topicTree||topicTree;
+    const chapters=Object.keys(tree);
+    const body=`<h2>${icon('bank')}章節與子分類管理</h2>
+      <p class="modal-intro">新增或調整的章節與子分類會保存在伺服器，並同步到題庫、出題、AI 生成與匯入驗證。</p>
+      <div class="tm-add">
+        <h3>新增章節</h3>
+        <div class="form-field"><label class="field-label" for="tm-chapter">章節名稱</label><input id="tm-chapter" maxlength="30" placeholder="例如：數學建模與應用"></div>
+        <div class="form-field"><label class="field-label" for="tm-subs">子分類（每行一個，或頓號／逗號分隔）</label><textarea id="tm-subs" rows="3" placeholder="建模與問題分析&#10;線性模型&#10;數據分析"></textarea></div>
+        <button class="primary" id="tm-add-chapter">新增章節 ${icon('plus')}</button>
+      </div>
+      <div class="tm-add">
+        <h3>在既有章節新增子分類</h3>
+        <div class="form-grid">
+          <div class="form-field"><label class="field-label" for="tm-pick-chapter">章節</label><select id="tm-pick-chapter">${chapters.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></div>
+          <div class="form-field"><label class="field-label" for="tm-new-sub">子分類名稱</label><input id="tm-new-sub" maxlength="60" placeholder="例如：模型驗證"></div>
+        </div>
+        <button class="secondary" id="tm-add-sub">新增子分類 ${icon('plus')}</button>
+      </div>
+      <div class="tm-list"><h3>現有分類（${chapters.length} 章節）</h3>
+        ${chapters.map(c=>`<details class="tm-chapter"><summary><strong>${esc(c)}</strong><span class="small-text">${tree[c].length} 個子分類</span></summary>
+          <div class="tm-sub-list">${tree[c].map(sub=>`<div class="tm-sub-row"><span>${esc(sub)}</span><span class="tm-actions"><button class="text-button" data-tm-rename-sub="${esc(c)}" data-tm-old="${esc(sub)}">重新命名</button><button class="text-button" style="color:#b8453b" data-tm-del-sub="${esc(c)}" data-tm-old="${esc(sub)}">刪除</button></span></div>`).join('')}</div>
+          <div class="tm-actions tm-chapter-actions"><button class="text-button" data-tm-rename-chapter="${esc(c)}">重新命名章節</button><button class="text-button" style="color:#b8453b" data-tm-del-chapter="${esc(c)}">刪除章節</button></div>
+        </details>`).join('')}
+      </div>`;
+    modal(body,'large topics-manager');
+    $('#tm-add-chapter').onclick=async()=>{
+      const chapter=$('#tm-chapter').value.trim();
+      const subs=$('#tm-subs').value.split(/[\n,，、;；]+/).map(x=>x.trim()).filter(Boolean);
+      if(!chapter)return toast('請填寫章節名稱。');
+      if(!subs.length)return toast('請填寫至少一個子分類。');
+      try{const r=await api('/api/topics',{action:'add_chapter',chapter,subtopics:subs});
+        await refresh();toast(r.note||'已新增章節。');render();}
+      catch(e){toast(e.message);}
+    };
+    $('#tm-add-sub').onclick=async()=>{
+      const chapter=$('#tm-pick-chapter').value,subtopic=$('#tm-new-sub').value.trim();
+      if(!subtopic)return toast('請填寫子分類名稱。');
+      try{const r=await api('/api/topics',{action:'add_subtopic',chapter,subtopic});
+        await refresh();toast(r.note||'已新增子分類。');render();}
+      catch(e){toast(e.message);}
+    };
+    $$('[data-tm-rename-sub]').forEach(b=>b.onclick=async()=>{
+      const chapter=b.dataset.tmRenameSub,old=b.dataset.tmOld;
+      const val=await askPrompt('重新命名子分類',old,{label:`「${chapter}」內的子分類名稱`});
+      if(val===null||!val.trim()||val.trim()===old)return;
+      try{const r=await api('/api/topics',{action:'rename_subtopic',chapter,old,new:val.trim()});
+        await refresh();toast(r.note||'已重新命名。');render();}
+      catch(e){toast(e.message);}
+    });
+    $$('[data-tm-del-sub]').forEach(b=>b.onclick=async()=>{
+      const chapter=b.dataset.tmDelSub,subtopic=b.dataset.tmOld;
+      if(!await askConfirm(`刪除「${chapter}」的子分類「${subtopic}」？`))return;
+      try{const r=await api('/api/topics',{action:'delete_subtopic',chapter,subtopic});
+        await refresh();toast(r.note||'已刪除。');render();}
+      catch(e){toast(e.message);}
+    });
+    $$('[data-tm-rename-chapter]').forEach(b=>b.onclick=async()=>{
+      const old=b.dataset.tmRenameChapter;
+      const val=await askPrompt('重新命名章節',old,{label:'章節名稱'});
+      if(val===null||!val.trim()||val.trim()===old)return;
+      try{const r=await api('/api/topics',{action:'rename_chapter',old,new:val.trim()});
+        await refresh();toast(r.note||'已重新命名。');render();}
+      catch(e){toast(e.message);}
+    });
+    $$('[data-tm-del-chapter]').forEach(b=>b.onclick=async()=>{
+      const chapter=b.dataset.tmDelChapter;
+      if(!await askConfirm(`刪除章節「${chapter}」？`))return;
+      try{const r=await api('/api/topics',{action:'delete_chapter',chapter});
+        await refresh();toast(r.note||'已刪除。');render();}
+      catch(e){toast(e.message);}
+    });
+  };
+  render();
+}
 'use strict';
 function aiCapability(label,ok,need){return `<li class="${ok?'ready':''}">${ok?icon('check'):icon('lock')}<div><strong>${esc(label)}</strong><small>${ok?'可用 · ':''}${esc(need)}</small></div></li>`;}
 async function aiConfigPage(){page='ai';shell();if(!S.user)return loginModal(aiConfigPage);if(S.user.role!=='teacher'){$('#main').innerHTML=heading('AI ENDPOINT','模型端點','更換模型端點只限教師。')+`<section class="panel">${empty('此頁只限教師','模型端點涉及伺服器金鑰，只開放給教師。',`<button class="primary" data-page="homework">返回作業 ${icon('arrow')}</button>`)}</section>`;return;}$('#main').innerHTML=heading('AI ENDPOINT','模型端點','隨時更換 AI 服務，無需重新啟動。')+`<section class="panel">${empty('正在讀取模型設定','向網站伺服器查詢目前端點。')}</section>`;try{AICFG=await api('/api/ai-config');}catch(e){if(page==='ai')$('#main').innerHTML=heading('AI ENDPOINT','模型端點','讀取設定失敗。')+`<div class="inline-error">${esc(e.message)}</div>`;return;}if(page==='ai')renderAiConfigPage();}
@@ -220,7 +298,8 @@ function settingsPage(){page='settings';shell();$('#main').innerHTML=`<div class
 MATH_AI_MODEL=你的文字模型名稱
 MATH_AI_VISION_MODEL=你的視覺模型名稱
 MATH_AI_DRAW_MODEL=你的繪圖模型名稱（選用，留空沿用文字模型）
-MATH_AI_API_KEY=伺服器端密鑰（若需要）</pre><p class="info-note">上述是配置格式示例，並非已安裝的模型。設定後需重新啟動伺服器；真實模型須由學校部署並測試。</p></details><div class="import-warning">作業的 AI 評分只是建議，不應直接決定正式考試成績；無法辨認的手寫、複雜證明及特殊解法，必須交由教師覆核。自主練習與自助模擬測驗由 AI 即時評分並記錄分數，不需教師批閱，分數只作個人練習紀錄。</div></section><div><section class="panel settings-panel"><h2>資料保護</h2><details class="settings-details"><summary>我們如何保護資料</summary><ul><li>資料保存在網站伺服器；實際位置由管理員確認。</li><li>學生僅可讀取自己的作答；教師可查看及批閱。</li><li>手寫圖片受登入與角色權限保護。</li><li>外部 AI 作答與試卷傳送需逐次明確同意。</li><li>收藏只保存於本瀏覽器，不跨裝置同步。</li><li>正式部署需 HTTPS、存取限制與獨立學生帳戶。</li></ul></details>${S.user?.role==='teacher'?`<button class="secondary wide" id="manage-teachers" style="font-size:calc(14px*var(--fs));margin-bottom:8px">${icon('edit')}教師帳號</button><button class="secondary wide" id="manage-students" style="font-size:calc(14px*var(--fs));margin-bottom:8px">${icon('list')}學生帳號</button><button class="secondary wide" id="login-log" style="font-size:calc(14px*var(--fs));margin-bottom:14px">${icon('clock')}登入紀錄</button>`:''}${S.user?.role==='teacher'?`<button class="text-button" id="deployment-help" style="font-size:calc(14px*var(--fs))">查看啟動與內網使用方式 ${icon('arrow')}</button>`:''}</section><section class="panel settings-panel" style="margin-top:20px"><h2>帳戶密碼</h2>${S.user?`<form id="password-form"><div class="form-field"><label class="field-label" for="old-password">目前密碼</label><input id="old-password" type="password" autocomplete="current-password" required maxlength="256"></div><div class="form-field"><label class="field-label" for="new-password">新密碼（至少10字）</label><input id="new-password" type="password" autocomplete="new-password" minlength="10" maxlength="256" required></div><p class="error-text" id="password-error"></p><button class="secondary" type="submit">更新密碼 ${icon('lock')}</button></form>`:`<p class="info-note">登入後可更換演示帳戶密碼。</p><button class="secondary" data-action="login">登入帳戶</button>`}</section></div></div>${dataAdminHtml()}</div>`;if($('#deployment-help'))$('#deployment-help').onclick=deploymentHelp;if($('#ai-config-link'))$('#ai-config-link').onclick=()=>navigate('ai');if($('#manage-teachers'))$('#manage-teachers').onclick=()=>manageUsers('teacher');
+MATH_AI_API_KEY=伺服器端密鑰（若需要）</pre><p class="info-note">上述是配置格式示例，並非已安裝的模型。設定後需重新啟動伺服器；真實模型須由學校部署並測試。</p></details><div class="import-warning">作業的 AI 評分只是建議，不應直接決定正式考試成績；無法辨認的手寫、複雜證明及特殊解法，必須交由教師覆核。自主練習與自助模擬測驗由 AI 即時評分並記錄分數，不需教師批閱，分數只作個人練習紀錄。</div></section><div><section class="panel settings-panel"><h2>資料保護</h2><details class="settings-details"><summary>我們如何保護資料</summary><ul><li>資料保存在網站伺服器；實際位置由管理員確認。</li><li>學生僅可讀取自己的作答；教師可查看及批閱。</li><li>手寫圖片受登入與角色權限保護。</li><li>外部 AI 作答與試卷傳送需逐次明確同意。</li><li>收藏只保存於本瀏覽器，不跨裝置同步。</li><li>正式部署需 HTTPS、存取限制與獨立學生帳戶。</li></ul></details>${S.user?.role==='teacher'?`<button class="secondary wide" id="manage-topics" style="font-size:calc(14px*var(--fs));margin-bottom:8px">${icon('bank')}章節與子分類</button><button class="secondary wide" id="manage-teachers" style="font-size:calc(14px*var(--fs));margin-bottom:8px">${icon('edit')}教師帳號</button><button class="secondary wide" id="manage-students" style="font-size:calc(14px*var(--fs));margin-bottom:8px">${icon('list')}學生帳號</button><button class="secondary wide" id="login-log" style="font-size:calc(14px*var(--fs));margin-bottom:14px">${icon('clock')}登入紀錄</button>`:''}${S.user?.role==='teacher'?`<button class="text-button" id="deployment-help" style="font-size:calc(14px*var(--fs))">查看啟動與內網使用方式 ${icon('arrow')}</button>`:''}</section><section class="panel settings-panel" style="margin-top:20px"><h2>帳戶密碼</h2>${S.user?`<form id="password-form"><div class="form-field"><label class="field-label" for="old-password">目前密碼</label><input id="old-password" type="password" autocomplete="current-password" required maxlength="256"></div><div class="form-field"><label class="field-label" for="new-password">新密碼（至少10字）</label><input id="new-password" type="password" autocomplete="new-password" minlength="10" maxlength="256" required></div><p class="error-text" id="password-error"></p><button class="secondary" type="submit">更新密碼 ${icon('lock')}</button></form>`:`<p class="info-note">登入後可更換演示帳戶密碼。</p><button class="secondary" data-action="login">登入帳戶</button>`}</section></div></div>${dataAdminHtml()}</div>`;if($('#deployment-help'))$('#deployment-help').onclick=deploymentHelp;if($('#ai-config-link'))$('#ai-config-link').onclick=()=>navigate('ai');if($('#manage-teachers'))$('#manage-teachers').onclick=()=>manageUsers('teacher');
+if($('#manage-topics'))$('#manage-topics').onclick=()=>topicManagerModal();
 if($('#manage-students'))$('#manage-students').onclick=()=>manageUsers('student');
 if($('#manage-users'))$('#manage-users').onclick=manageUsers;
 if($('#login-log'))$('#login-log').onclick=()=>ensureModule('papers').then(()=>loginLogModal(),e=>toast(e.message));

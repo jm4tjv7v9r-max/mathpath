@@ -403,12 +403,84 @@ TOPIC_TREE = {
         '金蓮花', '校際', 'AIMO', '思維', '其他',
     ],
 }
+# 原始 28 章節；預置新章節與教師新增的都算「新增」，會顯示在題庫分類卡。
+BASE_TOPIC_TREE = {k: list(v) for k, v in TOPIC_TREE.items()}
+TOPIC_TREE['數學建模與應用'] = [
+    '建模與問題分析', '線性模型', '函數模型', '數據與統計分析',
+    '最佳化與決策', '模型驗證與報告',
+]
+DEFAULT_TOPIC_TREE = {k: list(v) for k, v in TOPIC_TREE.items()}
 TOPICS = list(TOPIC_TREE)
 SUBTOPICS = [s for subs in TOPIC_TREE.values() for s in subs]
 # 年級：中一至中六（涵蓋初中與高中）。
 GRADES = ['小六', '中一', '中二', '中三', '中四', '中五', '中六']
 TOPIC_HINT = '、'.join(TOPICS)
 GRADE_HINT = '、'.join(GRADES)
+
+TOPIC_TREE_META_KEY = 'topic_tree'
+MAX_CHAPTERS = 60
+MAX_SUBTOPICS_PER_CHAPTER = 80
+
+
+def validate_topic_tree(tree):
+    """驗證自訂知識分類樹：字典、章節與子分類皆為非空文字、無重複、數量有上限。"""
+    global TOPIC_HINT
+    if not isinstance(tree, dict) or not tree or len(tree) > MAX_CHAPTERS:
+        fail(400, f'知識分類必須是 1 至 {MAX_CHAPTERS} 個章節的物件。')
+    clean = {}
+    for chapter, subs in tree.items():
+        if not isinstance(chapter, str) or not chapter.strip() or len(chapter) > 30 or '\x00' in chapter:
+            fail(400, '章節名稱必須是有效文字，最多 30 字。')
+        cname = chapter.strip()
+        if cname in clean:
+            fail(400, f'章節「{cname}」重複。')
+        if not isinstance(subs, list) or not subs or len(subs) > MAX_SUBTOPICS_PER_CHAPTER:
+            fail(400, f'章節「{cname}」必須有 1 至 {MAX_SUBTOPICS_PER_CHAPTER} 個子分類。')
+        seen = set()
+        cleaned_subs = []
+        for sub in subs:
+            if not isinstance(sub, str) or not sub.strip() or len(sub) > 60 or '\x00' in sub:
+                fail(400, f'章節「{cname}」的子分類必須是有效文字，最多 60 字。')
+            sname = sub.strip()
+            if sname in seen:
+                fail(400, f'章節「{cname}」內的子分類「{sname}」重複。')
+            seen.add(sname)
+            cleaned_subs.append(sname)
+        clean[cname] = cleaned_subs
+    return clean
+
+
+def apply_topic_tree(tree):
+    """就地更新全域 TOPIC_TREE／TOPICS／SUBTOPICS／TOPIC_HINT，讓所有引用同步（含 MockExams）。"""
+    global TOPIC_HINT
+    clean = validate_topic_tree(tree)
+    TOPIC_TREE.clear()
+    TOPIC_TREE.update(clean)
+    TOPICS[:] = list(TOPIC_TREE)
+    SUBTOPICS[:] = [s for subs in TOPIC_TREE.values() for s in subs]
+    TOPIC_HINT = '、'.join(TOPICS)
+    return clean
+
+
+def load_topic_tree(db):
+    """開機時從 meta 載入自訂分類樹；沒有就沿用預設（含預置新章節）。"""
+    row = db.execute('SELECT value FROM meta WHERE key=?', (TOPIC_TREE_META_KEY,)).fetchone()
+    if row is None:
+        apply_topic_tree(DEFAULT_TOPIC_TREE)
+        return
+    try:
+        apply_topic_tree(json.loads(row['value']))
+    except (ValueError, APIError):
+        # 資料損毀時退回預設，不讓整個伺服器起不來。
+        apply_topic_tree(DEFAULT_TOPIC_TREE)
+
+
+def save_topic_tree(db, tree):
+    """驗證、套用並持久化分類樹。"""
+    clean = apply_topic_tree(tree)
+    db.execute('INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)',
+               (TOPIC_TREE_META_KEY, json.dumps(clean, ensure_ascii=False)))
+    return clean
 QTYPES = ['選擇題', '填空題', '解答題', '證明題']
 # 客觀題：作答只有對或錯，用規則核對答案即可，不需要評分標準（也就不會產生 AI 評分步驟）。
 OBJECTIVE_QTYPES = ('選擇題', '填空題')
@@ -6782,6 +6854,7 @@ class Application:
                     db.execute('UPDATE questions SET payload=? WHERE id=?',
                                (json.dumps(data, ensure_ascii=False), row['id']))
                 db.execute('INSERT INTO meta(key,value) VALUES(?,?)', ('qtype_backfilled', '1'))
+            load_topic_tree(db)
         os.chmod(self.db_path, 0o600)
         self.reload_ai()
         self.initialized = True
@@ -11320,6 +11393,139 @@ class Application:
                                 'username': r['username'], 'role': r['role']} for r in rows]}, headers
         return None
 
+    def _dispatch_topics(self, method, path, body, user, headers):
+        """知識分類樹管理：教师可新增/重新命名/刪除章節與子分類，存於 meta 供全站同步。"""
+        if path != '/api/topics':
+            return None
+        if method == 'GET':
+            return {'topicTree': TOPIC_TREE, 'topics': TOPICS}, headers
+        if method != 'POST':
+            fail(404, '找不到此 API 或不支援此操作。')
+        self.teacher(user)
+        fields(body, ('action', 'chapter', 'subtopics', 'subtopic', 'old', 'new'), ('action',))
+        action = text(body['action'], '操作', 30)
+        tree = {k: list(v) for k, v in TOPIC_TREE.items()}
+        note = ''
+        migrate = None  # (old_chapter, new_chapter, old_sub, new_sub)：改名時同步既有題目
+
+        def questions_using(db, chapter, subtopic=None):
+            n = 0
+            for r in db.execute('SELECT payload FROM questions').fetchall():
+                q = json.loads(r['payload'])
+                if q.get('topic') == chapter and (subtopic is None or q.get('subtopic') == subtopic):
+                    n += 1
+            return n
+
+        def chapter_name(val, label='章節'):
+            name = text(val, label, 30)
+            if '\x00' in name or not name.strip():
+                fail(400, f'{label}必須是有效文字。')
+            return name.strip()
+
+        def subtopic_name(val, label='子分類'):
+            name = text(val, label, 60)
+            if '\x00' in name or not name.strip():
+                fail(400, f'{label}必須是有效文字。')
+            return name.strip()
+
+        if action == 'add_chapter':
+            name = chapter_name(body.get('chapter'))
+            if name in tree:
+                fail(400, f'章節「{name}」已存在。')
+            raw_subs = body.get('subtopics')
+            if not isinstance(raw_subs, list) or not raw_subs or len(raw_subs) > MAX_SUBTOPICS_PER_CHAPTER:
+                fail(400, f'請提供 1 至 {MAX_SUBTOPICS_PER_CHAPTER} 個子分類。')
+            subs = []
+            for s in raw_subs:
+                sn = subtopic_name(s)
+                if sn not in subs:
+                    subs.append(sn)
+            tree[name] = subs
+            note = f'已新增章節「{name}」（{len(subs)} 個子分類）。'
+        elif action == 'add_subtopic':
+            name = chapter_name(body.get('chapter'))
+            if name not in tree:
+                fail(400, f'找不到章節「{name}」。')
+            sn = subtopic_name(body.get('subtopic'))
+            if sn in tree[name]:
+                fail(400, f'「{sn}」已是「{name}」的子分類。')
+            if len(tree[name]) >= MAX_SUBTOPICS_PER_CHAPTER:
+                fail(400, f'每個章節最多 {MAX_SUBTOPICS_PER_CHAPTER} 個子分類。')
+            tree[name].append(sn)
+            note = f'已新增子分類「{sn}」。'
+        elif action == 'rename_chapter':
+            old = chapter_name(body.get('old'), '原章節')
+            new = chapter_name(body.get('new'), '新章節')
+            if old not in tree:
+                fail(400, f'找不到章節「{old}」。')
+            if new == old:
+                fail(400, '新章節名稱與原名稱相同。')
+            if new in tree:
+                fail(400, f'章節「{new}」已存在。')
+            tree = {new if k == old else k: v for k, v in tree.items()}
+            migrate = (old, new, None, None)
+            note = f'已將章節「{old}」改名為「{new}」。'
+        elif action == 'rename_subtopic':
+            name = chapter_name(body.get('chapter'))
+            old = subtopic_name(body.get('old'), '原子分類')
+            new = subtopic_name(body.get('new'), '新子分類')
+            if name not in tree:
+                fail(400, f'找不到章節「{name}」。')
+            if old not in tree[name]:
+                fail(400, f'「{old}」不是「{name}」的子分類。')
+            if new == old:
+                fail(400, '新子分類名稱與原名稱相同。')
+            if new in tree[name]:
+                fail(400, f'「{new}」已是「{name}」的子分類。')
+            tree[name] = [new if s == old else s for s in tree[name]]
+            migrate = (name, name, old, new)
+            note = f'已將子分類「{old}」改名為「{new}」。'
+        elif action == 'delete_subtopic':
+            name = chapter_name(body.get('chapter'))
+            sn = subtopic_name(body.get('subtopic'))
+            if name not in tree or sn not in tree[name]:
+                fail(400, f'找不到子分類「{sn}」。')
+            if len(tree[name]) <= 1:
+                fail(400, '每個章節至少保留一個子分類。')
+            with self.db() as db:
+                used = questions_using(db, name, sn)
+            if used:
+                fail(400, f'仍有 {used} 題使用子分類「{sn}」，請先將這些題目改到其他子分類再刪除。')
+            tree[name] = [x for x in tree[name] if x != sn]
+            note = f'已刪除子分類「{sn}」。'
+        elif action == 'delete_chapter':
+            name = chapter_name(body.get('chapter'))
+            if name not in tree:
+                fail(400, f'找不到章節「{name}」。')
+            if len(tree) <= 1:
+                fail(400, '至少保留一個章節。')
+            with self.db() as db:
+                used = questions_using(db, name)
+            if used:
+                fail(400, f'仍有 {used} 題屬於章節「{name}」，請先將這些題目改到其他章節再刪除。')
+            del tree[name]
+            note = f'已刪除章節「{name}」。'
+        else:
+            fail(400, '不支援的分類管理操作。')
+
+        with self.db() as db:
+            if migrate:
+                och, nch, osub, nsub = migrate
+                for r in db.execute('SELECT id, payload FROM questions').fetchall():
+                    q = json.loads(r['payload'])
+                    changed = False
+                    if q.get('topic') == och:
+                        q['topic'] = nch
+                        changed = True
+                    if osub is not None and q.get('topic') == nch and q.get('subtopic') == osub:
+                        q['subtopic'] = nsub
+                        changed = True
+                    if changed:
+                        db.execute('UPDATE questions SET payload=? WHERE id=?',
+                                   (json.dumps(q, ensure_ascii=False), r['id']))
+            clean = save_topic_tree(db, tree)
+        return {'ok': True, 'topicTree': clean, 'topics': list(clean), 'note': note}, headers
+
     def _dispatch_state(self, method, path, body, user, headers):
         """初始狀態：題庫、作答、待批數、統計、金幣與通知。
 
@@ -11412,7 +11618,7 @@ class Application:
                     'pendingReviews': pending_reviews,
                     'attemptsTruncated': attempts_truncated,
                     'stats': stats, 'ai': self.ai.public(), 'topics': TOPICS, 'grades': GRADES,
-                    'topicTree': TOPIC_TREE, 'coins': coins,
+                    'topicTree': TOPIC_TREE, 'defaultTopics': list(BASE_TOPIC_TREE), 'coins': coins,
                     'notice': self.notice(user), 'minutesNotice': '分鐘數僅按同日相鄰提交間隔估算，不是正式學習計時。'}, headers
         return None
 
@@ -11792,6 +11998,9 @@ class Application:
 
 
         hit = self._dispatch_state(method, path, body, user, headers)
+        if hit is not None:
+            return hit
+        hit = self._dispatch_topics(method, path, body, user, headers)
         if hit is not None:
             return hit
         hit = self._dispatch_questions(method, path, body, user, headers, query)

@@ -166,7 +166,20 @@ async function apiJobRaw(path,fileBytes,params,onTick){
     if(job.status==='error')throw new Error(job.error||'處理失敗，請稍後再試。');
   }
 }
-async function refresh(){S=await api('/api/state');loadBookmarks();shell();}
+// 把伺服器上的知識分類Tree同步到前端常數（topicTree / topics 為 const，只能就地更新），
+// 讓 subtopicsOf、出題表單、題庫頁等所有引用即時反映教師新增／改名的章節與子分類。
+const customTopics=[];
+function syncTopicTreeFromState(){
+  const t=S.topicTree;
+  if(!t||typeof t!=='object')return;
+  Object.keys(topicTree).forEach(k=>{if(!(k in t))delete topicTree[k];});
+  Object.keys(t).forEach(k=>{topicTree[k]=Array.isArray(t[k])?t[k].slice():[];});
+  topics.length=0;topics.push(...Object.keys(topicTree));
+  // 題庫分類卡：原本 9 張 + 預置／教師自訂新增的章節（保留既有視覺基準）。
+  const defaults=S.defaultTopics||[];
+  customTopics.length=0;customTopics.push(...topics.filter(t=>!defaults.includes(t)));
+}
+async function refresh(){S=await api('/api/state');syncTopicTreeFromState();loadBookmarks();shell();}
 function empty(title,desc,button=''){return `<div class="empty">${icon('bank')}<h3>${title}</h3><p>${desc}</p>${button}</div>`;}
 // ── 自主練習：先選章節與題型 ──
 function practicePool(skipQtype){

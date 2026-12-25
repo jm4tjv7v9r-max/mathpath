@@ -466,6 +466,70 @@ class APITests(unittest.TestCase):
         self.assertEqual(state['topicTree'], server.TOPIC_TREE)
         self.assertEqual(state['grades'], server.GRADES)
 
+    def test_topic_manager_add_rename_delete_and_persistence(self):
+        """章節與子分類管理：新增、改子分類、同步題目、刪除擋下、持久化。"""
+        # 預設含預置新章節
+        self.assertIn('數學建模與應用', server.TOPIC_TREE)
+        _, state, _ = self.request('GET', '/api/topics', cookie=self.student, expect=200)
+        self.assertEqual(state['topicTree'], server.TOPIC_TREE)
+        # 學生不可管理
+        self.request('POST', '/api/topics', {'action': 'add_chapter', 'chapter': 'X', 'subtopics': ['A']},
+                     cookie=self.student, expect=403)
+        # 新增章節
+        _, body, _ = self.request('POST', '/api/topics',
+                                  {'action': 'add_chapter', 'chapter': '自訂章節', 'subtopics': ['子一', '子二']},
+                                  cookie=self.teacher, expect=200)
+        self.assertIn('自訂章節', body['topicTree'])
+        self.assertEqual(body['topicTree']['自訂章節'], ['子一', '子二'])
+        self.assertIn('自訂章節', server.TOPICS)
+        # 新章節可立即用來匯入題目
+        good = dict(self.draft, topic='自訂章節', subtopic='子一')
+        _, imported, _ = self.request('POST', '/api/questions/import', {'questions': [good]},
+                                      cookie=self.teacher, expect=200)
+        qid = imported['questions'][0]['id']
+        # 重複章節 → 400
+        self.request('POST', '/api/topics',
+                     {'action': 'add_chapter', 'chapter': '自訂章節', 'subtopics': ['子三']},
+                     cookie=self.teacher, expect=400)
+        # 新增子分類
+        self.request('POST', '/api/topics',
+                     {'action': 'add_subtopic', 'chapter': '自訂章節', 'subtopic': '子三'},
+                     cookie=self.teacher, expect=200)
+        # 重新命名子分類 → 既有題目同步更新
+        _, body, _ = self.request('POST', '/api/topics',
+                                  {'action': 'rename_subtopic', 'chapter': '自訂章節', 'old': '子一', 'new': '子一 renamed'},
+                                  cookie=self.teacher, expect=200)
+        self.assertIn('子一 renamed', body['topicTree']['自訂章節'])
+        _, state, _ = self.request('GET', '/api/state', cookie=self.teacher, expect=200)
+        q = next(q for q in state['questions'] if q['id'] == qid)
+        self.assertEqual(q['subtopic'], '子一 renamed')
+        # 有題目使用的子分類不可刪除
+        self.request('POST', '/api/topics',
+                     {'action': 'delete_subtopic', 'chapter': '自訂章節', 'subtopic': '子一 renamed'},
+                     cookie=self.teacher, expect=400)
+        # 重新命名章節 → 既有題目同步更新
+        self.request('POST', '/api/topics',
+                     {'action': 'rename_chapter', 'old': '自訂章節', 'new': '自訂二章'},
+                     cookie=self.teacher, expect=200)
+        _, state, _ = self.request('GET', '/api/state', cookie=self.teacher, expect=200)
+        q = next(q for q in state['questions'] if q['id'] == qid)
+        self.assertEqual(q['topic'], '自訂二章')
+        # 有題目使用的章節不可刪除
+        self.request('POST', '/api/topics', {'action': 'delete_chapter', 'chapter': '自訂二章'},
+                     cookie=self.teacher, expect=400)
+        # 空章節可刪除：先刪掉沒題目使用的子分類，再刪空章節不適合（至少要一個子分類），
+        # 改為新增一個全新空章節再刪除，驗證刪除功能。
+        self.request('POST', '/api/topics',
+                     {'action': 'add_chapter', 'chapter': '暫時章節', 'subtopics': ['暫時子']},
+                     cookie=self.teacher, expect=200)
+        self.request('POST', '/api/topics', {'action': 'delete_chapter', 'chapter': '暫時章節'},
+                     cookie=self.teacher, expect=200)
+        self.assertNotIn('暫時章節', server.TOPIC_TREE)
+        # 持久化：重新載入 DB 後仍保留自訂二章
+        with self.app.db() as db:
+            server.load_topic_tree(db)
+        self.assertIn('自訂二章', server.TOPIC_TREE)
+
     def test_competition_topic_exists_with_subtopics(self):
         # 課外比賽題獨立成一個主分類，子分類依比賽／來源區分；
         # 這是教師用來按來源挑題的依據，不能被誤刪。

@@ -3723,3 +3723,23 @@ html[data-role] #main .fade-in:not(.mp-home-show) .board-table tbody>tr:nth-chil
 html[data-role] #main .fade-in:not(.mp-home-show) .sg-toolbar>.small-text:nth-child(n+13),
 html[data-role] #main .fade-in:not(.mp-home-show) .cr-records>.cr-row:nth-child(n+13),
 html[data-role] #main .fade-in:not(.mp-home-show) .practice-setup>.panel-heading:nth-child(n+13){animation-delay:.62s}
+
+/* 章節與子分類管理彈窗 */
+.topics-manager{max-width:720px}
+.topics-manager .modal-intro{margin:6px 0 14px}
+.topics-manager h3{margin:14px 0 8px;font-size:calc(15px*var(--fs));color:#4c3a66}
+.topics-manager .tm-add{padding:12px 14px;margin-bottom:12px;border:1px solid #e7def4;border-radius:14px;background:#fbf9ff}
+.topics-manager .tm-add textarea{width:100%;resize:vertical;min-height:72px}
+.topics-manager .tm-add .form-grid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+.topics-manager .tm-list .tm-chapter{border:1px solid #e7def4;border-radius:12px;margin-bottom:8px;background:#fff;overflow:hidden}
+.topics-manager .tm-chapter>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;cursor:pointer;list-style:none;font-size:calc(15px*var(--fs))}
+.topics-manager .tm-chapter>summary::-webkit-details-marker{display:none}
+.topics-manager .tm-sub-list{padding:2px 14px 6px}
+.topics-manager .tm-sub-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px dashed #eee7f7;font-size:calc(14px*var(--fs))}
+.topics-manager .tm-actions{display:inline-flex;align-items:center;gap:8px;flex:0 0 auto}
+.topics-manager .tm-chapter-actions{padding:8px 14px;border-top:1px solid #f1ebf9;background:#fcfaff}
+.topics-manager .tm-actions .text-button{font-size:calc(13px*var(--fs))!important;white-space:nowrap}
+@media(max-width:640px){
+  .topics-manager .tm-add .form-grid{grid-template-columns:1fr}
+  .topics-manager .tm-sub-row{flex-wrap:wrap}
+}
