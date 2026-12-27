@@ -3,6 +3,18 @@
 const CAMPUS_TILE = 32, CAMPUS_COLS = 20, CAMPUS_ROWS = 12;
 const CAMPUS_W = CAMPUS_COLS * CAMPUS_TILE, CAMPUS_H = CAMPUS_ROWS * CAMPUS_TILE;
 const CAMPUS_WALL = [[0, 0, 20, 3], [0, 3, 1, 8], [19, 3, 1, 8], [0, 11, 20, 1]];
+// 對齊 16-bit 背景圖嘅課桌／櫃枱／花槽；留闊走道，亦唔會擋住出口同預設 NPC 站位。
+const CAMPUS_FURNITURE = {
+  gate:    [[2,4,2,2],[16,4,2,2],[2,7,3,3],[15,7,3,3]],
+  lobby:   [[3,5,3,2],[2,8,2,2],[14,8,2,2]],
+  canteen: [[3,4,4,1],[11,5,3,2],[15,5,3,2],[5,8,2,2],[11,8,3,2],[15,8,3,2]],
+  class1:  [[5,5,2,4],[9,5,2,4],[13,5,2,4]],
+  math:    [[5,5,2,4],[9,5,2,4],[13,5,2,4]],
+  library: [[2,4,2,5],[6,7,3,2],[11,7,3,2],[15,4,2,2]],
+  lab:     [[6,4,8,2],[2,5,2,3],[16,5,2,3]],
+  art:     [[3,4,2,2],[4,6,3,3],[12,6,4,2]],
+  music:   [[9,4,3,2],[2,5,2,4],[16,5,2,4]],
+};
 const CAMPUS_SCENE_DEFS = {
   gate: {name:'學校大門外',
     solids:CAMPUS_WALL,
@@ -41,19 +53,13 @@ const CAMPUS_SCENE_DEFS = {
   music: {name:'音樂室', solids:CAMPUS_WALL,
     exits:[{x:8,y:10,w:4,h:1,to:'hall3',sx:14,sy:6,label:'↓ 返回三樓走廊'}]},
 };
+Object.keys(CAMPUS_SCENE_DEFS).forEach(k=>{
+  CAMPUS_SCENE_DEFS[k].solids=CAMPUS_WALL.concat(CAMPUS_FURNITURE[k]||[]);
+});
 const CAMPUS_BG_IMAGES = {};
 const CAMPUS_SPRITES = {hero:null, npc:null, heroWalk:null, npcWalk:null};
-const CAMPUS_HAIR_COLORS = {
-  dark:'#3b3048', brown:'#6b4734', blonde:'#e2c05a', black:'#24222e', auburn:'#8c4b34', navy:'#344a78'
-};
-const CAMPUS_BAGS = {navy:'#2e3f7a', plum:'#69468f', teal:'#2f7c7c', amber:'#b67b2c'};
 const CAMPUS_MOOD_MARK = {happy:'！', calm:'…', busy:'…', excited:'♫', shy:'♥'};
 const CAMPUS_LABELS = {
-  hair:[['long','長髮'],['bob','波波頭'],['ponytail','馬尾'],['short','男仔短髮'],['bangs','齊劉海']],
-  hairColor:[['dark','深棕'],['brown','栗棕'],['blonde','金色'],['black','黑色'],['auburn','紅棕'],['navy','深藍']],
-  bottom:[['skirt','深灰百褶裙'],['trousers','深灰長褲']],
-  bag:[['navy','深藍書包'],['plum','紫書包'],['teal','青書包'],['amber','琥珀書包']],
-  accessory:[['none','無'],['clip','髮夾'],['books','書本'],['note','紙條'],['headphones','耳機'],['tray','托盤'],['pen','筆']],
   mood:[['happy','開朗'],['calm','文靜'],['busy','忙碌'],['excited','活潑'],['shy','害羞']]
 };
 
@@ -61,6 +67,23 @@ let campus = null;
 let campusRaf = null, campusInterval = null, campusLastFrame = 0;
 const campusKeys = new Set();
 const campusDpad = {up:false, down:false, left:false, right:false};
+const campusBgLoaded = {};
+
+function campusAsset(name){
+  const v=(campus&&campus.assets&&campus.assets[name])||'2';
+  return '/'+name+'?v='+encodeURIComponent(v);
+}
+function campusEnsureAssets(scene){
+  // 只載入當前場景＋可直達嘅下一場景背景，唔一次過拉晒 11 張 1.28MB 圖。
+  const list=[scene];
+  const def=CAMPUS_SCENE_DEFS[scene];
+  if(def)def.exits.forEach(ex=>{if(!list.includes(ex.to))list.push(ex.to);});
+  list.forEach(k=>{
+    if(campusBgLoaded[k])return;
+    campusBgLoaded[k]=true;
+    const im=new Image();im.src=campusAsset('campus-bg-'+k+'.webp');CAMPUS_BG_IMAGES[k]=im;
+  });
+}
 
 function campusCss(){
   if(document.querySelector('link[data-campus-css]'))return;
@@ -107,26 +130,28 @@ async function campusPage(){
         </div>
       </div>
       <aside class="mp-campus-chat">
-        <div class="mp-campus-chat-head"><div><strong id="campus-chat-title">大門聊天室</strong><small>只限同一場所的老師可見，訊息會留存</small></div><span class="online-pill" id="campus-chat-pill">1 人</span></div>
+        <div class="mp-campus-chat-head"><div><strong id="campus-chat-title">大門聊天室</strong><small>只限同一場所的老師可見，訊息會留存</small></div>
+          <div class="chat-head-btns"><span class="online-pill" id="campus-chat-pill">1 人</span><button type="button" class="chat-clear-btn" id="campus-chat-clear" title="清除本場所聊天">清除</button></div></div>
         <div class="mp-campus-chat-list" id="campus-chat-list"></div>
         <form class="mp-campus-chat-form" id="campus-chat-form"><input id="campus-chat-input" maxlength="120" placeholder="打入訊息…" autocomplete="off"><button type="submit">發送</button></form>
-        <div class="mp-campus-chat-note">請勿分享個人資料；訊息每 1.5 秒最多一封。</div>
+        <div class="mp-campus-chat-note">建議用小暱稱，勿分享個人資料；訊息每 1.5 秒最多一封。</div>
       </aside>
     </div>
   </div>`;
   try{
     const data=await api('/api/campus');
-    Object.keys(CAMPUS_SCENE_DEFS).forEach(k=>{
-      if(CAMPUS_BG_IMAGES[k])return;
-      const im=new Image();im.src='/campus-bg-'+k+'.webp?v=1';CAMPUS_BG_IMAGES[k]=im;
-    });
-    if(!CAMPUS_SPRITES.hero){const im=new Image();im.src='/campus-hero-sheet.png?v=2';CAMPUS_SPRITES.hero=im;}
-    if(!CAMPUS_SPRITES.npc){const im=new Image();im.src='/campus-npc-sheet.png?v=2';CAMPUS_SPRITES.npc=im;}
-    if(!CAMPUS_SPRITES.heroWalk){const im=new Image();im.src='/campus-hero-walk.png?v=2';CAMPUS_SPRITES.heroWalk=im;}
-    if(!CAMPUS_SPRITES.npcWalk){const im=new Image();im.src='/campus-npc-walk.png?v=2';CAMPUS_SPRITES.npcWalk=im;}
     campus={scene:'gate', px:10*CAMPUS_TILE+16, py:10*CAMPUS_TILE+16, face:'up', target:null,
       npcs:data.npcs||[], character:data.character||{}, online:data.online||[], chat:[],
-      minutes:8*60, dlg:null, lastSent:0, polling:false, moved:false, walking:false, left:false};
+      assets:data.assets||{}, minutes:8*60, dlg:null, lastSent:0, polling:false,
+      moved:false, walking:false, left:false, actorPos:{}};
+    const cssLink=document.querySelector('link[data-campus-css]');
+    if(cssLink)cssLink.href=campusAsset('campus.css');
+    campusEnsureAssets('gate');
+    [['hero','campus-hero-sheet.png'],['npc','campus-npc-sheet.png'],
+     ['heroWalk','campus-hero-walk.png'],['npcWalk','campus-npc-walk.png']].forEach(([k,file])=>{
+      if(CAMPUS_SPRITES[k])return;
+      const im=new Image();im.src=campusAsset(file);CAMPUS_SPRITES[k]=im;
+    });
     campus.chat=data.chat||[];
     $('#campus-who').textContent='角色的名字：'+(campus.character.name||S.user.name);
     campusRender();
@@ -165,6 +190,11 @@ function campusBind(){
     if(campus.dlg)campus.dlg.waved=true;
   };
   $('#campus-chat-form').onsubmit=campusSendChat;
+  $('#campus-chat-clear').onclick=async()=>{
+    if(!await askConfirm(`清除「${CAMPUS_SCENE_DEFS[campus.scene].name}」嘅所有聊天訊息？`))return;
+    try{const r=await api('/api/campus',{action:'chat_clear',scene:campus.scene});
+      campus.chat=[];campus.chatKey='';campusRenderChat();toast(r.note||'已清除本場所聊天。');}catch(e){toast(e.message);}
+  };
 }
 
 function campusStart(){
@@ -201,6 +231,7 @@ function campusBeacon(){
 }
 function campusKeyDown(e){
   if(typeof page==='undefined'||page!=='campus'){campusDestroy();return;}
+  if(document.querySelector('.modal-backdrop')){campusBlur();return;}
   const tag=(e.target&&e.target.tagName||'').toLowerCase();
   if(tag==='input'||tag==='textarea'||tag==='select')return;
   const k=e.key.toLowerCase();
@@ -270,6 +301,7 @@ function campusStep(now){
       if(tx>=ex.x&&tx<ex.x+ex.w&&ty>=ex.y&&ty<ex.y+ex.h){
         campus.scene=ex.to;campus.px=ex.sx*CAMPUS_TILE+16;campus.py=ex.sy*CAMPUS_TILE+16;
         campus.target=null;campus.dlg=null;
+        campusEnsureAssets(campus.scene);
         campusRenderDialogue();campusRenderChat();campusRenderHud();
         toast(ex.label);
         campusPoll();
@@ -284,8 +316,10 @@ function campusStep(now){
     campus.stuck=(campus.stuck||0)+dt;
     if(campus.stuck>0.35){campus.target=null;campus.stuck=0;}
   }else campus.stuck=0;
+  campusSmoothActors(dt);
   campus.minutes+=dt*0.5;
   if(campus.minutes>=16*60+30)campus.minutes=8*60;
+  if(document.querySelector('.modal-backdrop'))campusBlur();
   campusRender();
   campusRaf=requestAnimationFrame(campusStep);
 }
@@ -300,14 +334,28 @@ function campusNearby(){
   }
   return best;
 }
+function campusSmoothActors(dt){
+  // 其他老師每 1.5 秒先上報一次整格座標，於幀間平滑追向目標，避免一格一格跳。
+  const map=campus.actorPos||(campus.actorPos={}),seen=new Set();
+  for(const o of campus.online||[]){
+    if(o.userId===S.user.id)continue;
+    seen.add(o.userId);
+    const tx=o.x*CAMPUS_TILE+16,ty=o.y*CAMPUS_TILE+16;
+    const cur=map[o.userId]||{x:tx,y:ty};
+    const d=Math.hypot(tx-cur.x,ty-cur.y),step=130*dt;
+    map[o.userId]=d<=step?{x:tx,y:ty}:{x:cur.x+(tx-cur.x)*step/d,y:cur.y+(ty-cur.y)*step/d};
+  }
+  Object.keys(map).forEach(k=>{if(!seen.has(Number(k)))delete map[k];});
+}
 function campusActors(){
   // NPC 企定喺設定好嘅位置，唔會自己行郁或踏步。
   const npcs=(campus.npcs||[]).filter(n=>n.scene===campus.scene)
     .map(n=>({...n,x:n.x*CAMPUS_TILE+16,y:n.y*CAMPUS_TILE+16,
       face:'down',gaitFrame:0,walking:false,isNpc:true}));
+  const pos=campus.actorPos||{};
   const others=(campus.online||[]).filter(o=>o.scene===campus.scene&&o.userId!==S.user.id)
-    .map(o=>({...o,sprite:o.sprite||0,x:o.x*CAMPUS_TILE+16,y:o.y*CAMPUS_TILE+16,isPlayer:true,
-      hair:'long',hairColor:'brown',bottom:'skirt',bag:'navy',accessory:'none',mood:'happy'}));
+    .map(o=>{const p=pos[o.userId]||{x:o.x*CAMPUS_TILE+16,y:o.y*CAMPUS_TILE+16};
+      return {...o,sprite:o.sprite||0,x:p.x,y:p.y,isPlayer:true,mood:'happy'};});
   return npcs.concat(others);
 }
 function campusOpenDialogue(actor){
@@ -327,20 +375,28 @@ function campusRenderDialogue(){
 function campusRenderHud(){
   if(!campus)return;
   const h=Math.floor(campus.minutes/60),m=Math.floor(campus.minutes%60);
-  $('#campus-clock').textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');
-  $('#campus-scene-name').textContent=CAMPUS_SCENE_DEFS[campus.scene].name;
+  const sceneName=CAMPUS_SCENE_DEFS[campus.scene].name;
   const here=(campus.online||[]).filter(o=>o.scene===campus.scene).length;
-  $('#campus-online').textContent='本場所 '+here+' 位老師';
-  $('#campus-chat-title').textContent=CAMPUS_SCENE_DEFS[campus.scene].name+'聊天室';
-  $('#campus-chat-pill').textContent=here+' 人在線';
   const near=campusNearby();
-  $('#campus-hint').textContent=near?`按 E 或點「${near.name}」傾偈 · ${CAMPUS_SCENE_DEFS[campus.scene].name}`:'WASD／方向鍵走動，或點地面行過去；靠近人物按 E 傾偈';
+  const key=[String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'),sceneName,here,near&&near.name].join('|');
+  if(key===campus.hudKey)return;
+  campus.hudKey=key;
+  $('#campus-clock').textContent=key.split('|')[0];
+  $('#campus-scene-name').textContent=sceneName;
+  $('#campus-online').textContent='本場所 '+here+' 位老師';
+  $('#campus-chat-title').textContent=sceneName+'聊天室';
+  $('#campus-chat-pill').textContent=here+' 人在線';
+  $('#campus-hint').textContent=near?`按 E 或點「${near.name}」傾偈 · ${sceneName}`:'WASD／方向鍵走動，或點地面行過去；靠近人物按 E 傾偈';
 }
 function campusRenderChat(){
   if(!campus)return;
   const box=$('#campus-chat-list');if(!box)return;
   const list=campus.chat||[];
-  box.innerHTML=list.length?list.map(m=>`<div class="mp-campus-msg${m.userId===S.user.id?' me':''}"><b>${esc(m.name)}</b>${esc(m.message)}</div>`).join(''):'<div class="mp-campus-msg"><b>系統</b>呢個場所暫時冇訊息，打招呼啦～</div>';
+  const key=list.length?list[list.length-1].id+'@'+list.length:'empty';
+  if(key===campus.chatKey)return;
+  campus.chatKey=key;
+  const stamp=at=>{const d=new Date((at||0)*1000);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
+  box.innerHTML=list.length?list.map(m=>`<div class="mp-campus-msg${m.userId===S.user.id?' me':''}"><b>${esc(m.name)}</b><time>${stamp(m.at)}</time>${esc(m.message)}</div>`).join(''):'<div class="mp-campus-msg"><b>系統</b>呢個場所暫時冇訊息，打招呼啦～</div>';
   box.scrollTop=box.scrollHeight;
 }
 async function campusSendChat(e){
@@ -354,14 +410,6 @@ async function campusSendChat(e){
 }
 
 /* ── 16-bit 像素繪製 ── */
-const CAMPUS_HAIR_SHADE = {
-  dark:['#443550','#2a2035','#816796'],
-  brown:['#8c5c3e','#5d3923','#bf8d66'],
-  blonde:['#eed271','#c49b3b','#fff1b0'],
-  black:['#363244','#1b1927','#6a6480'],
-  auburn:['#b56040','#7b3926','#e4966d'],
-  navy:['#4b649a','#2b3d68','#84a0d4']
-};
 function campusActorGait(t,seed){
   // 企定一陣、再踏兩三步，令課室入面嘅 NPC 有生氣但唔會搖來搖去。
   const phase=(t+seed)%3200;
@@ -378,38 +426,25 @@ function campusDrawSprite(ctx,cx,footY,spec,dir,frame,scale=1,walking=false){
   ctx.fillStyle='rgba(30,22,48,.30)';
   ctx.fillRect(Math.round(cx-10*scale),Math.round(footY-3),Math.round(20*scale),Math.round(4*scale));
   const ready=im=>im&&im.complete&&im.naturalWidth;
-  const drawNpc=(im,sx)=>{
-    if(spec&&spec.isNpc&&dir==='left'){
+  const flip=dir==='left';
+  const drawSingle=(im,sx)=>{
+    if(flip){
       ctx.save();ctx.translate(Math.round(cx),0);ctx.scale(-1,1);
       ctx.drawImage(im,sx,0,64,96,-w/2,dy,w,h);ctx.restore();
-    }else{
-      ctx.drawImage(im,sx,0,64,96,dx,dy,w,h);
-    }
+    }else ctx.drawImage(im,sx,0,64,96,dx,dy,w,h);
   };
-  if(!spec||!spec.isNpc){
-    const dirIdx={up:1,left:2,right:3}[dir];
-    if(dirIdx&&walking&&ready(heroWalk)){
+  const dirIdx={up:1,left:2,right:3}[dir];
+  // 造型 0 有完整四方向站立／步行表；其他 5 款一律用自己揀嘅造型，向左鏡像，唔會轉向就「變身」。
+  if(idx===0&&dirIdx&&!(spec&&spec.isNpc)){
+    if(walking&&ready(heroWalk)){
       ctx.drawImage(heroWalk,(dirIdx*2+f)*64,0,64,96,dx,dy,w,h);return;
     }
-    if(dir==='up'&&ready(hero)){
-      ctx.drawImage(hero,64,0,64,96,dx,dy,w,h);return;
-    }
-    if(dir==='left'&&ready(hero)){
-      ctx.drawImage(hero,128,0,64,96,dx,dy,w,h);return;
-    }
-    if(dir==='right'&&ready(hero)){
-      ctx.drawImage(hero,192,0,64,96,dx,dy,w,h);return;
-    }
+    if(ready(hero)){ctx.drawImage(hero,dirIdx*64,0,64,96,dx,dy,w,h);return;}
   }
-  if(walking&&ready(npcWalk)){
-    drawNpc(npcWalk,(idx*2+f)*64);return;
-  }
-  if(ready(npc)){
-    drawNpc(npc,idx*64);return;
-  }
-  if(ready(hero)){
-    ctx.drawImage(hero,0,0,64,96,dx,dy,w,h);return;
-  }
+  if(walking&&ready(npcWalk)){drawSingle(npcWalk,(idx*2+f)*64);return;}
+  if(ready(npc)){drawSingle(npc,idx*64);return;}
+  if(dirIdx&&ready(hero)){ctx.drawImage(hero,dirIdx*64,0,64,96,dx,dy,w,h);return;}
+  if(ready(hero)){ctx.drawImage(hero,0,0,64,96,dx,dy,w,h);return;}
   ctx.fillStyle='#8c7bc9';ctx.fillRect(Math.round(cx-10),Math.round(footY-40),20,40);
 }
 function campusDrawArrow(ctx,x,y,dir,t){
@@ -436,6 +471,14 @@ function campusRender(){
   for(const ex of def.exits){
     const x=(ex.x+ex.w/2)*CAMPUS_TILE, y=(ex.y+ex.h/2)*CAMPUS_TILE;
     campusDrawArrow(ctx,x,y,ex.y>=10?'down':'up',t);
+    if(Math.hypot(campus.px-x,campus.py-y)<78){
+      ctx.font='700 12px system-ui,sans-serif';
+      const tw=ctx.measureText(ex.label).width;
+      const bx=Math.round(x-tw/2-6),by=Math.round(y+(ex.y>=10?-32:14));
+      ctx.fillStyle='rgba(33,26,56,.94)';ctx.fillRect(bx-2,by-2,tw+16,20);
+      ctx.strokeStyle='#d9b45a';ctx.lineWidth=1;ctx.strokeRect(bx-2,by-2,tw+16,20);
+      ctx.fillStyle='#fff6d8';ctx.fillText(ex.label,bx+6,by+13);
+    }
   }
   const people=campusActors().map(a=>({...a,py:a.y})).concat([{name:'你',py:campus.py,isSelf:true}]);
   people.sort((a,b)=>a.py-b.py);
@@ -450,17 +493,17 @@ function campusRender(){
         : campusActorGait(t,Math.round(a.x*7+a.y*13+(a.id||0)*97));
       campusDrawSprite(ctx,a.x,a.y,a,a.face||'down',gait.frame,1,gait.walking);
       const label=a.name||'老師';
-      ctx.font='600 11px system-ui,sans-serif';
+      ctx.font='700 13px system-ui,sans-serif';
       const tw=ctx.measureText(label).width;
-      const bx=Math.round(a.x-tw/2-5),by=Math.round(a.y-106);
-      ctx.fillStyle='#241c38';ctx.fillRect(bx-1,by-1,tw+12,17);
-      ctx.fillStyle='#2b2448';ctx.fillRect(bx,by,tw+10,15);
-      ctx.fillStyle='#f3f0ff';ctx.fillText(label,bx+5,by+11);
+      const bx=Math.round(a.x-tw/2-6),by=Math.round(a.y-110);
+      ctx.fillStyle='#241c38';ctx.fillRect(bx-2,by-2,tw+14,20);
+      ctx.fillStyle='#2b2448';ctx.fillRect(bx,by,tw+10,16);
+      ctx.fillStyle='#f7f2ff';ctx.fillText(label,bx+5,by+13);
       if(a.mood){
-        ctx.fillStyle='#241c38';ctx.fillRect(Math.round(a.x+10),Math.round(a.y-118),17,17);
-        ctx.fillStyle='#fffdf2';ctx.fillRect(Math.round(a.x+11),Math.round(a.y-117),15,15);
-        ctx.fillStyle='#4b3d8f';ctx.font='600 11px system-ui,sans-serif';
-        ctx.fillText(CAMPUS_MOOD_MARK[a.mood]||'！',Math.round(a.x+15),Math.round(a.y-106));
+        ctx.fillStyle='#241c38';ctx.fillRect(Math.round(a.x+12),Math.round(a.y-124),19,19);
+        ctx.fillStyle='#fffdf2';ctx.fillRect(Math.round(a.x+13),Math.round(a.y-123),17,17);
+        ctx.fillStyle='#4b3d8f';ctx.font='700 13px system-ui,sans-serif';
+        ctx.fillText(CAMPUS_MOOD_MARK[a.mood]||'！',Math.round(a.x+17),Math.round(a.y-110));
       }
     }
   }
@@ -547,12 +590,7 @@ function campusNpcEditModal(npc){
     <div class="field"><label for="ne-mood">心情圖示</label><select id="ne-mood">${campusOptions(CAMPUS_LABELS.mood,n.mood)}</select></div></div>
     <div class="row"><div class="field"><label for="ne-x">X 座標（2–17）</label><input id="ne-x" type="number" min="2" max="17" value="${n.x}"></div>
     <div class="field"><label for="ne-y">Y 座標（2–10）</label><input id="ne-y" type="number" min="2" max="10" value="${n.y}"></div></div>
-    <div class="row"><div class="field"><label for="ne-hair">髮型</label><select id="ne-hair">${campusOptions(CAMPUS_LABELS.hair,n.hair)}</select></div>
-    <div class="field"><label for="ne-color">髮色</label><select id="ne-color">${campusOptions(CAMPUS_LABELS.hairColor,n.hairColor)}</select></div></div>
-    <div class="row"><div class="field"><label for="ne-bottom">下裝</label><select id="ne-bottom">${campusOptions(CAMPUS_LABELS.bottom,n.bottom)}</select></div>
-    <div class="field"><label for="ne-bag">書包</label><select id="ne-bag">${campusOptions(CAMPUS_LABELS.bag,n.bag)}</select></div></div>
-    <div class="row"><div class="field"><label for="ne-acc">隨身物品</label><select id="ne-acc">${campusOptions(CAMPUS_LABELS.accessory,n.accessory)}</select></div>
-    <div class="field"><label for="ne-sprite">角色造型</label><select id="ne-sprite">${campusOptions(CAMPUS_SPRITE_OPTIONS,Number(n.sprite||0))}</select></div></div>
+    <div class="field"><label for="ne-sprite">角色造型（所見即所得）</label><select id="ne-sprite">${campusOptions(CAMPUS_SPRITE_OPTIONS,Number(n.sprite||0))}</select></div>
     <div class="field"><label for="ne-lines">對話（每行一句，最多 5 句）</label><textarea id="ne-lines">${esc((n.lines||[]).join('\n'))}</textarea></div>
     <div class="modal-actions"><button type="button" class="secondary" id="ne-cancel">取消</button><button type="button" class="primary" id="ne-save">儲存</button></div>
   </div>`);
@@ -561,8 +599,8 @@ function campusNpcEditModal(npc){
     const b=$('#ne-save');b.disabled=true;
     const lines=$('#ne-lines').value.split('\n').map(s=>s.trim()).filter(Boolean);
     const payload={id:$('#ne-id').value.trim(),name:$('#ne-name').value.trim(),scene:$('#ne-scene').value,
-      x:Number($('#ne-x').value),y:Number($('#ne-y').value),hair:$('#ne-hair').value,hairColor:$('#ne-color').value,
-      bottom:$('#ne-bottom').value,bag:$('#ne-bag').value,accessory:$('#ne-acc').value,mood:$('#ne-mood').value,sprite:Number($('#ne-sprite').value),lines};
+      x:Number($('#ne-x').value),y:Number($('#ne-y').value),mood:$('#ne-mood').value,
+      sprite:Number($('#ne-sprite').value),lines};
     try{
       const r=await api('/api/campus',{action:isNew?'add_npc':'update_npc',npc:payload});
       campus.npcs=r.npcs;campusRender();campusNpcModal();toast(r.note);

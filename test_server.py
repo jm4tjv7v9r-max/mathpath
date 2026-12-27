@@ -568,6 +568,12 @@ class APITests(unittest.TestCase):
                                {'action': 'chat', 'scene': 'class1', 'message': '大家好，上課啦！'},
                                cookie=self.teacher, expect=200)
         self.assertEqual(r['chat'][-1]['message'], '大家好，上課啦！')
+        # 設定暱稱後聊天顯示暱稱而非真實姓名；GET 回傳資源內容哈希。
+        self.assertEqual(r['chat'][-1]['name'], '數學老師')
+        _, r, _ = self.request('GET', '/api/campus?scene=class1', cookie=self.teacher, expect=200)
+        self.assertEqual(r['assets']['campus-hero-walk.png'],
+                         server.Handler.asset_version('campus-hero-walk.png', self.app.static_dir))
+        self.assertEqual(len(r['assets']), 16)
         # 個人資訊過濾與發訊節流
         self.request('POST', '/api/campus',
                      {'action': 'chat', 'scene': 'class1', 'message': '我電話係 91234567'},
@@ -575,6 +581,10 @@ class APITests(unittest.TestCase):
         self.request('POST', '/api/campus',
                      {'action': 'chat', 'scene': 'class1', 'message': '再說一句'},
                      cookie=self.teacher, expect=429)
+        _, r, _ = self.request('POST', '/api/campus',
+                               {'action': 'chat_clear', 'scene': 'class1'},
+                               cookie=self.teacher, expect=200)
+        self.assertEqual(r['chat'], [])
         # 新增／修改／刪除／還原 NPC
         npc = dict(by_name['Minji'], id='custom_1', name='自訂同學', scene='lobby', x=7, y=7)
         _, r, _ = self.request('POST', '/api/campus', {'action': 'add_npc', 'npc': npc},

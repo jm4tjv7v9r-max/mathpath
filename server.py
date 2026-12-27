@@ -11687,15 +11687,19 @@ class Application:
         def chat_of(db, sc):
             if not sc:
                 return []
-            rows = db.execute('''SELECT c.id, c.user_id, u.name, c.message, c.at
+            rows = db.execute('''SELECT c.id, c.user_id, COALESCE(ch.name, u.name) AS name,
+                                        c.message, c.at
                                  FROM campus_chat c JOIN users u ON u.id = c.user_id
+                                 LEFT JOIN campus_characters ch ON ch.user_id = c.user_id
                                  WHERE c.scene=? ORDER BY c.id DESC LIMIT 40''', (sc,)).fetchall()
             return [{'id': r['id'], 'userId': r['user_id'], 'name': r['name'],
                      'message': r['message'], 'at': r['at']} for r in reversed(rows)]
 
         if method == 'GET':
+            assets = {f: Handler.asset_version(f, self.static_dir)
+                      for f in ('campus.css',) + CAMPUS_STATIC_FILES}
             with self.db() as db:
-                return {'beta': 'teacher', 'scenes': CAMPUS_SCENES,
+                return {'beta': 'teacher', 'scenes': CAMPUS_SCENES, 'assets': assets,
                         'npcs': load_npcs(db), 'character': character_of(db),
                         'online': online_of(db), 'chat': chat_of(db, scene)}, headers
         if method != 'POST':
@@ -11790,7 +11794,7 @@ class Application:
             scene = campus_choice(body.get('scene'), CAMPUS_SCENES, '所在場所')
             with self.db() as db:
                 db.execute('DELETE FROM campus_chat WHERE scene=?', (scene,))
-            return {'ok': True, 'chat': []}, headers
+            return {'ok': True, 'chat': [], 'note': '已清除本場所聊天訊息。'}, headers
         fail(400, '不支援的校園操作。')
 
     def _dispatch_state(self, method, path, body, user, headers):
