@@ -585,6 +585,36 @@ class APITests(unittest.TestCase):
                                {'action': 'chat_clear', 'scene': 'class1'},
                                cookie=self.teacher, expect=200)
         self.assertEqual(r['chat'], [])
+        # P2：小任務／話題卡／回憶卡由伺服器判定並持久化
+        _, r, _ = self.request('POST', '/api/campus',
+                               {'action': 'progress_event', 'event': 'scene', 'key': 'lobby'},
+                               cookie=self.teacher, expect=200)
+        self.assertIn('first_steps', r['newQuests'])
+        self.assertIn('mem_gate', r['newMemories'])
+        _, r, _ = self.request('POST', '/api/campus',
+                               {'action': 'progress_event', 'event': 'scene', 'key': 'hall2'},
+                               cookie=self.teacher, expect=200)
+        self.assertIn('climb_up', r['newQuests'])
+        _, r, _ = self.request('POST', '/api/campus',
+                               {'action': 'topic', 'npcId': 'danielle', 'topic': 'lunch'},
+                               cookie=self.teacher, expect=200)
+        self.assertTrue(r['reply'])
+        self.assertIn('topic', r['newQuests'])
+        self.assertIn('greet', r['newQuests'])
+        self.assertEqual(r['progress']['affinity']['danielle'], 1)
+        _, r, _ = self.request('POST', '/api/campus',
+                               {'action': 'progress_event', 'event': 'chat'},
+                               cookie=self.teacher, expect=200)
+        self.assertIn('chat', r['newQuests'])
+        self.request('POST', '/api/campus',
+                     {'action': 'topic', 'npcId': 'not_exist', 'topic': 'lunch'},
+                     cookie=self.teacher, expect=400)
+        _, r, _ = self.request('GET', '/api/campus', cookie=self.teacher, expect=200)
+        self.assertIn('first_steps', r['progress']['done'])
+        self.assertIn('mem_gate', r['progress']['memories'])
+        self.assertEqual(len(r['quests']), 8)
+        self.assertEqual(len(r['memories']), 8)
+        self.assertIn('lunch', r['topics'])
         # 新增／修改／刪除／還原 NPC
         npc = dict(by_name['Minji'], id='custom_1', name='自訂同學', scene='lobby', x=7, y=7)
         _, r, _ = self.request('POST', '/api/campus', {'action': 'add_npc', 'npc': npc},

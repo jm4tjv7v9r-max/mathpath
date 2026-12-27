@@ -503,6 +503,44 @@ CAMPUS_BAGS = ('navy', 'plum', 'teal', 'amber')
 CAMPUS_ACCESSORIES = ('none', 'clip', 'books', 'note', 'headphones', 'tray', 'pen')
 CAMPUS_MOODS = ('happy', 'calm', 'busy', 'excited', 'shy')
 CAMPUS_CHAT_BLOCK = ('身份證', '電話號碼', '住址', '密碼', '微信', 'whatsapp', 'ig', 'instagram', 'LINE')
+# ── P2：小任務、話題卡、回憶卡（進度由伺服器判定，前端只上報事件）──
+CAMPUS_NEWJEANS = ('minji', 'hanni', 'danielle', 'haerin', 'hyein')
+CAMPUS_QUESTS = (
+    {'id': 'first_steps', 'title': '踏出校門', 'desc': '由學校大門行入一樓大堂', 'memory': 'mem_gate'},
+    {'id': 'climb_up', 'title': '上樓去啦', 'desc': '行上二樓走廊', 'memory': 'mem_hall'},
+    {'id': 'classroom', 'title': '返到本班', 'desc': '走入本班課室', 'memory': 'mem_class'},
+    {'id': 'greet', 'title': '打個招呼', 'desc': '與任何一位 NPC 傾偈', 'memory': 'mem_hello'},
+    {'id': 'topic', 'title': '提起話題', 'desc': '用話題卡與 NPC 交流一次', 'memory': 'mem_topic'},
+    {'id': 'chat', 'title': '課室訊息', 'desc': '喺場所聊天室發出訊息', 'memory': 'mem_chat'},
+    {'id': 'friends', 'title': '五位新朋友', 'desc': '分別與 Minji、Hanni、Danielle、Haerin、Hyein 傾偈',
+     'memory': 'mem_newjeans'},
+    {'id': 'explorer', 'title': '校園探索家', 'desc': '到訪 5 個不同場所', 'memory': 'mem_explorer'},
+)
+CAMPUS_MEMORIES = (
+    {'id': 'mem_gate', 'title': '校門外的早晨', 'caption': '第一日踏進校園，風吹過花槽，鈴聲仲未響。', 'scene': 'gate'},
+    {'id': 'mem_hall', 'title': '二樓的樓梯聲', 'caption': '踩上二樓，走廊傳嚟各班嘅笑聲。', 'scene': 'hall2'},
+    {'id': 'mem_class', 'title': '靠窗的座位', 'caption': '本班課室嘅粉筆灰，仲留喺黑板邊。', 'scene': 'class1'},
+    {'id': 'mem_hello', 'title': '第一句你好', 'caption': '同同學講第一句話，校園突然熱鬧咗。', 'scene': 'lobby'},
+    {'id': 'mem_topic', 'title': '話題卡', 'caption': '由功課講到放學，原來大家都有共鳴。', 'scene': 'canteen'},
+    {'id': 'mem_chat', 'title': '課室裡的訊息', 'caption': '聊天室彈出第一句招呼，像下課鈴一樣親切。', 'scene': 'class1'},
+    {'id': 'mem_newjeans', 'title': '五位新朋友', 'caption': '圖書館、校門、本班、音樂室、食堂——五張笑臉。', 'scene': 'library'},
+    {'id': 'mem_explorer', 'title': '走遍校園', 'caption': '由大門到三樓，每個角落都留下足跡。', 'scene': 'hall3'},
+)
+CAMPUS_TOPICS = {
+    'homework': ('今日功課', ('今日功課唔多，最難嗰題一齊拆好唔好？',
+                             '先寫低已知條件，再揀公式，慢慢嚟就得～')),
+    'lunch': ('午膳食咩', ('聽講小食部今日有蛋撻，放學一齊去？',
+                          '我留咗個位俾你，食完再返課室啦～')),
+    'club': ('放學去邊', ('數學社放學有活動，有冇興趣一齊去？',
+                         '我放學要去音樂室練琴，下次一齊行啦～')),
+    'weather': ('今日天氣', ('頭先落過陣雨，走廊有啲濕，行慢啲呀～',
+                            '今日陽光好好，放學去校門外行下唔錯！')),
+}
+
+
+def campus_empty_progress():
+    return {'done': [], 'memories': [], 'visited': ['gate'], 'talked': [],
+            'affinity': {}, 'topics': 0}
 
 
 def campus_text(val, label, max_len):
@@ -551,6 +589,55 @@ def campus_clean_npc(raw):
         'sprite': max(0, min(5, int(raw.get('sprite', 0) or 0))),
         'lines': clean_lines,
     }
+
+
+def campus_progress_apply(state, event, key, npc_ids=()):
+    """按伺服器事件更新任務／回憶卡；回傳 (state, 新任務 id, 新回憶卡 id)。"""
+    st = campus_empty_progress()
+    if isinstance(state, dict):
+        for k in ('done', 'memories', 'visited', 'talked'):
+            if isinstance(state.get(k), list):
+                st[k] = [x for x in state[k] if isinstance(x, str)][:60]
+        if isinstance(state.get('affinity'), dict):
+            st['affinity'] = {str(k): max(0, min(999, int(v)))
+                              for k, v in list(state['affinity'].items())[:60]
+                              if isinstance(v, (int, float))}
+        st['topics'] = max(0, min(999, int(state.get('topics') or 0)))
+    if event == 'scene' and key in CAMPUS_SCENES and key not in st['visited']:
+        st['visited'].append(key)
+    elif event in ('dialogue', 'topic') and key in npc_ids:
+        if key not in st['talked']:
+            st['talked'].append(key)
+        st['affinity'][key] = st['affinity'].get(key, 0) + 1
+        if event == 'topic':
+            st['topics'] += 1
+    done = set(st['done'])
+    unlocked = []
+    def complete(qid):
+        if qid not in done:
+            done.add(qid)
+            unlocked.append(qid)
+    if 'lobby' in st['visited']:
+        complete('first_steps')
+    if 'hall2' in st['visited']:
+        complete('climb_up')
+    if 'class1' in st['visited']:
+        complete('classroom')
+    if st['talked']:
+        complete('greet')
+    if st['topics'] >= 1:
+        complete('topic')
+    if event == 'chat':
+        complete('chat')
+    if all(n in st['talked'] for n in CAMPUS_NEWJEANS):
+        complete('friends')
+    if len(st['visited']) >= 5:
+        complete('explorer')
+    st['done'] = [q['id'] for q in CAMPUS_QUESTS if q['id'] in done]
+    mem_ids = {q['memory'] for q in CAMPUS_QUESTS if q['id'] in done}
+    new_mem = [m for m in sorted(mem_ids) if m not in st['memories']]
+    st['memories'] = [m['id'] for m in CAMPUS_MEMORIES if m['id'] in mem_ids]
+    return st, unlocked, new_mem
 
 
 DEFAULT_CAMPUS_NPCS = [
@@ -6679,6 +6766,9 @@ class Application:
                     user_id INTEGER NOT NULL REFERENCES users(id),
                     scene TEXT NOT NULL, message TEXT NOT NULL, at REAL NOT NULL);
                 CREATE INDEX IF NOT EXISTS campus_chat_scene ON campus_chat(scene, id);
+                CREATE TABLE IF NOT EXISTS campus_progress (
+                    user_id INTEGER PRIMARY KEY REFERENCES users(id),
+                    state TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS competitions (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     title TEXT NOT NULL,
@@ -11672,6 +11762,23 @@ class Application:
             return {'name': user['name'], 'hair': 'long', 'hairColor': 'dark',
                     'bottom': 'skirt', 'bag': 'navy', 'sprite': 0, 'isDefault': True}
 
+        def progress_of(db):
+            row = db.execute('SELECT state FROM campus_progress WHERE user_id=?',
+                             (user['id'],)).fetchone()
+            raw = {}
+            if row:
+                try:
+                    raw = json.loads(row['state'])
+                except (ValueError, TypeError):
+                    raw = {}
+            return campus_progress_apply(raw, '', '', ())[0]
+
+        def save_progress(db, state):
+            db.execute('''INSERT OR REPLACE INTO campus_progress(user_id, state, updated_at)
+                          VALUES(?,?,?)''',
+                       (user['id'], json.dumps(state, ensure_ascii=False),
+                        datetime.now(timezone.utc).isoformat()))
+
         def online_of(db):
             now = time.time()
             db.execute('DELETE FROM campus_presence WHERE updated_at < ?', (now - 60,))
@@ -11701,6 +11808,9 @@ class Application:
             with self.db() as db:
                 return {'beta': 'teacher', 'scenes': CAMPUS_SCENES, 'assets': assets,
                         'npcs': load_npcs(db), 'character': character_of(db),
+                        'progress': progress_of(db), 'quests': CAMPUS_QUESTS,
+                        'memories': CAMPUS_MEMORIES,
+                        'topics': {k: v[0] for k, v in CAMPUS_TOPICS.items()},
                         'online': online_of(db), 'chat': chat_of(db, scene)}, headers
         if method != 'POST':
             fail(404, '找不到此 API 或不支援此操作。')
@@ -11752,6 +11862,41 @@ class Application:
                     clean = save_npcs(db, npcs)
                     note = '已刪除角色。'
                 return {'ok': True, 'npcs': clean, 'note': note}, headers
+        if action == 'progress_event':
+            event = campus_choice(body.get('event'), ('scene', 'dialogue', 'chat', 'topic'), '事件')
+            if event == 'scene':
+                key = campus_choice(body.get('key'), CAMPUS_SCENES, '場所')
+            elif event == 'chat':
+                key = 'chat'
+            else:
+                key = campus_text(body.get('key'), '角色編號', 40)
+            with self.db() as db:
+                npc_ids = {n['id'] for n in load_npcs(db)}
+                if event in ('dialogue', 'topic') and key not in npc_ids:
+                    fail(400, '找不到此角色。')
+                state, unlocked, new_mem = campus_progress_apply(
+                    progress_of(db), event, key, npc_ids)
+                save_progress(db, state)
+            return {'ok': True, 'progress': state,
+                    'newQuests': unlocked, 'newMemories': new_mem}, headers
+        if action == 'topic':
+            npc_id = campus_text(body.get('npcId'), '角色編號', 40)
+            topic = campus_choice(body.get('topic'), CAMPUS_TOPICS, '話題')
+            with self.db() as db:
+                npcs = load_npcs(db)
+                npc = next((n for n in npcs if n['id'] == npc_id), None)
+                if not npc:
+                    fail(400, '找不到此角色。')
+                state, unlocked, new_mem = campus_progress_apply(
+                    progress_of(db), 'topic', npc_id, {n['id'] for n in npcs})
+                save_progress(db, state)
+            label, replies = CAMPUS_TOPICS[topic]
+            affinity = state['affinity'].get(npc_id, 0)
+            reply = replies[(affinity - 1) % len(replies)]
+            if affinity >= 3:
+                reply = '同你傾過幾次，越嚟越熟絡啦～ ' + reply
+            return {'ok': True, 'reply': reply, 'topicLabel': label, 'affinity': affinity,
+                    'progress': state, 'newQuests': unlocked, 'newMemories': new_mem}, headers
         if action == 'presence':
             scene = campus_choice(body.get('scene'), CAMPUS_SCENES, '所在場所')
             try:

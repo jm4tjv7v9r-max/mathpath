@@ -104,6 +104,8 @@ async function campusPage(){
     <div class="mp-campus-head">
       <div><h1>校園冒險</h1><p class="mp-campus-sub">90 年代像素校園 · 由校門行入大堂、上樓梯入課室，與 NPC 及其他線上老師互動（封閉測試：只限教師帳號）</p></div>
       <div class="mp-campus-actions">
+        <button type="button" id="campus-quests">任務日誌 <span id="campus-quest-count">0/8</span></button>
+        <button type="button" id="campus-album">回憶相簿 <span id="campus-memory-count">0/8</span></button>
         <button type="button" id="campus-set-char">設定我的角色</button>
         <button type="button" id="campus-set-npc">設定 NPC 角色</button>
         <button type="button" id="campus-leave">離開校園</button>
@@ -126,6 +128,7 @@ async function campusPage(){
         <div class="mp-campus-dialogue" id="campus-dialogue">
           <span class="speaker" id="campus-speaker">導覽</span>
           <p class="line" id="campus-line">你企喺學校大門外。行入校門，上樓梯去唔同課室搵同學啦～</p>
+          <div class="dlg-topics" id="campus-dlg-topics"></div>
           <div class="dlg-actions"><button type="button" id="campus-wave">揮手</button><button type="button" id="campus-close-dlg">關閉</button></div>
         </div>
       </div>
@@ -142,7 +145,9 @@ async function campusPage(){
     const data=await api('/api/campus');
     campus={scene:'gate', px:10*CAMPUS_TILE+16, py:10*CAMPUS_TILE+16, face:'up', target:null,
       npcs:data.npcs||[], character:data.character||{}, online:data.online||[], chat:[],
-      assets:data.assets||{}, minutes:8*60, dlg:null, lastSent:0, polling:false,
+      assets:data.assets||{}, progress:data.progress||{}, quests:data.quests||[],
+      memories:data.memories||[], topics:data.topics||{},
+      minutes:8*60, dlg:null, lastSent:0, polling:false,
       moved:false, walking:false, left:false, actorPos:{}};
     const cssLink=document.querySelector('link[data-campus-css]');
     if(cssLink)cssLink.href=campusAsset('campus.css');
@@ -164,6 +169,9 @@ async function campusPage(){
 }
 
 function campusBind(){
+  $('#campus-quests').onclick=campusQuestModal;
+  $('#campus-album').onclick=campusAlbumModal;
+  campusRenderProgress();
   $('#campus-set-char').onclick=campusCharacterModal;
   $('#campus-set-npc').onclick=campusNpcModal;
   $('#campus-leave').onclick=()=>campusDestroy().then(()=>navigate('home'));
@@ -257,7 +265,11 @@ function campusPoll(){
       campus.online=data.online||[];
       if(Array.isArray(data.npcs))campus.npcs=data.npcs;
       campus.chat=data.chat||[];
-      campusRenderChat();campusRenderHud();campusRender();
+      if(data.progress)campus.progress=data.progress;
+      if(data.quests)campus.quests=data.quests;
+      if(data.memories)campus.memories=data.memories;
+      if(data.topics)campus.topics=data.topics;
+      campusRenderProgress();campusRenderChat();campusRenderHud();campusRender();
     }).catch(()=>{});
 }
 
@@ -304,6 +316,7 @@ function campusStep(now){
         campusEnsureAssets(campus.scene);
         campusRenderDialogue();campusRenderChat();campusRenderHud();
         toast(ex.label);
+        campusEvent('scene',campus.scene);
         campusPoll();
         break;
       }
@@ -359,17 +372,29 @@ function campusActors(){
   return npcs.concat(others);
 }
 function campusOpenDialogue(actor){
-  campus.dlg={name:actor.name,lines:actor.lines&&actor.lines.length?actor.lines:['你好呀！今日一齊返學？'],index:0,isPlayer:!!actor.isPlayer};
+  campus.dlg={name:actor.name,npcId:actor.isNpc?actor.id:null,
+    lines:actor.lines&&actor.lines.length?actor.lines:['你好呀！今日一齊返學？'],
+    index:0,isPlayer:!!actor.isPlayer};
   campusRenderDialogue();
+  if(actor.isNpc)campusEvent('dialogue',actor.id);
 }
 function campusRenderDialogue(){
-  const d=campus.dlg;
+  const d=campus.dlg,box=$('#campus-dlg-topics');
   if(d){
     $('#campus-speaker').textContent=d.name+(d.isPlayer?'（線上老師）':'（NPC）');
     $('#campus-line').textContent=d.lines[d.index]+(d.index<d.lines.length-1?'  ▶':'');
   }else{
     $('#campus-speaker').textContent='導覽';
     $('#campus-line').textContent='WASD／方向鍵或點地面行路；靠近人物按 E 或點佢開始傾偈。';
+  }
+  if(box){
+    if(d&&d.npcId){
+      const aff=((campus.progress&&campus.progress.affinity)||{})[d.npcId]||0;
+      box.innerHTML='<span class="affinity">好感度 '+aff+'</span>'+
+        Object.entries(campus.topics||{}).map(([k,label])=>
+          `<button type="button" data-campus-topic="${esc(k)}">${esc(label)}</button>`).join('');
+      $$('#campus-dlg-topics [data-campus-topic]').forEach(b=>b.onclick=()=>campusTopic(b.dataset.campusTopic));
+    }else box.innerHTML='';
   }
 }
 function campusRenderHud(){
@@ -406,7 +431,85 @@ async function campusSendChat(e){
   try{
     const r=await api('/api/campus',{action:'chat',scene:campus.scene,message:msg});
     campus.chat=r.chat||[];campusRenderChat();input.value='';
+    campusEvent('chat');
   }catch(err){toast(err.message);}
+}
+
+/* ── P2：小任務、話題卡、回憶卡 ── */
+function campusRenderProgress(){
+  if(!campus)return;
+  const done=(campus.progress&&campus.progress.done)||[];
+  const mems=(campus.progress&&campus.progress.memories)||[];
+  const q=$('#campus-quest-count'),m=$('#campus-memory-count');
+  if(q)q.textContent=done.length+'/'+((campus.quests||[]).length||8);
+  if(m)m.textContent=mems.length+'/'+((campus.memories||[]).length||8);
+}
+function campusShowRewards(quests,memories){
+  const qmap={};((campus.quests)||[]).forEach(q=>{qmap[q.id]=q;});
+  const mmap={};((campus.memories)||[]).forEach(m=>{mmap[m.id]=m;});
+  (quests||[]).forEach(id=>{
+    const q=qmap[id];
+    if(q)toast('完成任務「'+q.title+'」'+(q.memory&&mmap[q.memory]?'，解鎖回憶卡「'+mmap[q.memory].title+'」':'')+'！');
+  });
+}
+async function campusEvent(event,key){
+  if(!campus)return;
+  try{
+    const r=await api('/api/campus',{action:'progress_event',event,key});
+    campus.progress=r.progress||campus.progress;
+    campusShowRewards(r.newQuests,r.newMemories);
+    campusRenderProgress();
+  }catch(_){}
+}
+async function campusTopic(topic){
+  if(!campus||!campus.dlg||!campus.dlg.npcId)return;
+  const dlg=campus.dlg;
+  try{
+    const r=await api('/api/campus',{action:'topic',npcId:dlg.npcId,topic});
+    dlg.lines=['（'+dlg.name+'）'+r.reply];dlg.index=0;dlg.topicLabel=r.topicLabel;
+    dlg.affinity=r.affinity;
+    campus.progress=r.progress||campus.progress;
+    campusShowRewards(r.newQuests,r.newMemories);
+    campusRenderDialogue();campusRenderProgress();
+  }catch(e){toast(e.message);}
+}
+function campusQuestModal(){
+  const p=campus.progress||{},done=new Set(p.done||[]);
+  const qmap={};(campus.quests||[]).forEach(q=>{qmap[q.memory]=q;});
+  const mmap={};(campus.memories||[]).forEach(m=>{mmap[m.id]=m;});
+  modal(`<div class="mp-campus-editor">
+    <p class="eyebrow">CAMPUS QUESTS</p><h2>校園任務日誌</h2>
+    <p class="modal-intro">完成 ${done.size} / ${(campus.quests||[]).length} 項任務；每項任務會解鎖一張回憶卡。</p>
+    <div class="mp-campus-quest-list">${(campus.quests||[]).map(q=>{
+      const ok=done.has(q.id),mem=mmap[q.memory];
+      return `<div class="mp-campus-quest ${ok?'done':''}"><div class="q-mark">${ok?'✓':'○'}</div>
+        <div><strong>${esc(q.title)}</strong><small>${esc(q.desc)}</small>
+        <small class="q-mem">回憶卡：${esc(mem?mem.title:q.memory)}</small></div></div>`;
+    }).join('')}</div>
+    <div class="mp-campus-stat">到訪場所 ${((p.visited)||[]).length} / 11 · 傾過嘅 NPC ${((p.talked)||[]).length} · 話題交流 ${p.topics||0} 次</div>
+    <div class="modal-actions"><button type="button" class="secondary" id="cq-close">關閉</button>
+      <button type="button" class="primary" id="cq-album">查看回憶相簿</button></div>
+  </div>`);
+  $('#cq-close').onclick=closeModal;
+  $('#cq-album').onclick=campusAlbumModal;
+}
+function campusAlbumModal(){
+  const got=new Set((campus.progress&&campus.progress.memories)||[]);
+  modal(`<div class="mp-campus-editor">
+    <p class="eyebrow">MEMORY ALBUM</p><h2>校園回憶相簿</h2>
+    <p class="modal-intro">已收藏 ${got.size} / ${(campus.memories||[]).length} 張。完成任務即可解鎖。</p>
+    <div class="mp-campus-album">${(campus.memories||[]).map(m=>{
+      const ok=got.has(m.id);
+      return `<div class="mp-campus-card ${ok?'unlocked':'locked'}"
+        ${ok?`style="background-image:linear-gradient(180deg,rgba(33,26,56,.15),rgba(33,26,56,.88)),url('${esc(campusAsset('campus-bg-'+m.scene+'.webp'))}')"`:''}>
+        <div class="card-body"><strong>${ok?esc(m.title):'尚未解鎖'}</strong>
+        <small>${ok?esc(m.caption):'繼續完成任務，收集呢段校園回憶。'}</small></div></div>`;
+    }).join('')}</div>
+    <div class="modal-actions"><button type="button" class="secondary" id="ca-close">關閉</button>
+      <button type="button" class="primary" id="ca-quests">返回任務日誌</button></div>
+  </div>`);
+  $('#ca-close').onclick=closeModal;
+  $('#ca-quests').onclick=campusQuestModal;
 }
 
 /* ── 16-bit 像素繪製 ── */
