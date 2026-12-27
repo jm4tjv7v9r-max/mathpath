@@ -1,4 +1,4 @@
-/* ── 校園冒險：90 年代 16-bit RPG 像素校園（Phase 1，只限教師帳號）── */
+/* ── 校園冒險：90 年代 16-bit RPG 像素校園（P3：師生共玩、分層權限）── */
 'use strict';
 const CAMPUS_TILE = 32, CAMPUS_COLS = 20, CAMPUS_ROWS = 12;
 const CAMPUS_W = CAMPUS_COLS * CAMPUS_TILE, CAMPUS_H = CAMPUS_ROWS * CAMPUS_TILE;
@@ -64,7 +64,7 @@ const CAMPUS_LABELS = {
 };
 
 let campus = null;
-let campusRaf = null, campusInterval = null, campusLastFrame = 0;
+let campusRaf = null, campusTimer = null, campusLastFrame = 0;
 const campusKeys = new Set();
 const campusDpad = {up:false, down:false, left:false, right:false};
 const campusBgLoaded = {};
@@ -94,20 +94,17 @@ function campusCss(){
 
 async function campusPage(){
   if(!S.user)return loginModal(campusPage);
-  if(S.user?.role!=='teacher'){
-    toast('校園冒險現階段只開放給老師帳號登入。');
-    return navigate('home');
-  }
+  const isTeacher=S.user.role==='teacher';
   campusCss();
   page='campus';shell();
   $('#main').innerHTML=`<div class="fade-in mp-campus-page">
     <div class="mp-campus-head">
-      <div><h1>校園冒險</h1><p class="mp-campus-sub">90 年代像素校園 · 由校門行入大堂、上樓梯入課室，與 NPC 及其他線上老師互動（封閉測試：只限教師帳號）</p></div>
+      <div><h1>校園冒險</h1><p class="mp-campus-sub">90 年代像素校園 · 由校門行入大堂、上樓梯入課室，與 NPC 及線上師生互動${isTeacher?'':' · 用小暱稱保護私隱'}</p></div>
       <div class="mp-campus-actions">
         <button type="button" id="campus-quests">任務日誌 <span id="campus-quest-count">0/8</span></button>
         <button type="button" id="campus-album">回憶相簿 <span id="campus-memory-count">0/8</span></button>
         <button type="button" id="campus-set-char">設定我的角色</button>
-        <button type="button" id="campus-set-npc">設定 NPC 角色</button>
+        ${isTeacher?'<button type="button" id="campus-set-npc">設定 NPC 角色</button>':''}
         <button type="button" id="campus-leave">離開校園</button>
       </div>
     </div>
@@ -115,7 +112,7 @@ async function campusPage(){
       <div>
         <div class="mp-campus-stage" id="campus-stage">
           <canvas class="mp-campus-canvas" id="campus-canvas" width="640" height="384" aria-label="像素校園場景"></canvas>
-          <div class="mp-campus-hud"><span id="campus-clock">08:00</span><span id="campus-who">—</span><span id="campus-online">線上 1 位老師</span></div>
+          <div class="mp-campus-hud"><span id="campus-clock">08:00</span><span id="campus-who">—</span><span id="campus-online">線上 1 人</span></div>
           <div class="mp-campus-scene-tag" id="campus-scene-name">學校大門外</div>
           <div class="mp-campus-hint" id="campus-hint">WASD／方向鍵走動，或點地面行過去；靠近人物按 E 傾偈</div>
           <div class="mp-campus-dpad" aria-label="觸控方向鍵">
@@ -133,11 +130,11 @@ async function campusPage(){
         </div>
       </div>
       <aside class="mp-campus-chat">
-        <div class="mp-campus-chat-head"><div><strong id="campus-chat-title">大門聊天室</strong><small>只限同一場所的老師可見，訊息會留存</small></div>
-          <div class="chat-head-btns"><span class="online-pill" id="campus-chat-pill">1 人</span><button type="button" class="chat-clear-btn" id="campus-chat-clear" title="清除本場所聊天">清除</button></div></div>
+        <div class="mp-campus-chat-head"><div><strong id="campus-chat-title">大門聊天室</strong><small>只限同一場所的師生可見，訊息會留存</small></div>
+          <div class="chat-head-btns"><span class="online-pill" id="campus-chat-pill">1 人</span>${isTeacher?'<button type="button" class="chat-clear-btn" id="campus-chat-clear" title="清除本場所聊天">清除</button>':''}</div></div>
         <div class="mp-campus-chat-list" id="campus-chat-list"></div>
         <form class="mp-campus-chat-form" id="campus-chat-form"><input id="campus-chat-input" maxlength="120" placeholder="打入訊息…" autocomplete="off"><button type="submit">發送</button></form>
-        <div class="mp-campus-chat-note">建議用小暱稱，勿分享個人資料；訊息每 1.5 秒最多一封。</div>
+        <div class="mp-campus-chat-note">建議用小暱稱，勿分享個人資料；訊息每 1.5 秒最多一封、每分鐘最多 10 封。</div>
       </aside>
     </div>
   </div>`;
@@ -146,9 +143,9 @@ async function campusPage(){
     campus={scene:'gate', px:10*CAMPUS_TILE+16, py:10*CAMPUS_TILE+16, face:'up', target:null,
       npcs:data.npcs||[], character:data.character||{}, online:data.online||[], chat:[],
       assets:data.assets||{}, progress:data.progress||{}, quests:data.quests||[],
-      memories:data.memories||[], topics:data.topics||{},
-      minutes:8*60, dlg:null, lastSent:0, polling:false,
-      moved:false, walking:false, left:false, actorPos:{}};
+      memories:data.memories||[], topics:data.topics||{}, isTeacher:isTeacher||!!data.canManage,
+      minutes:8*60, dlg:null, lastSent:0,
+      moved:false, lastMoveAt:0, walking:false, left:false, actorPos:{}};
     const cssLink=document.querySelector('link[data-campus-css]');
     if(cssLink)cssLink.href=campusAsset('campus.css');
     campusEnsureAssets('gate');
@@ -173,7 +170,7 @@ function campusBind(){
   $('#campus-album').onclick=campusAlbumModal;
   campusRenderProgress();
   $('#campus-set-char').onclick=campusCharacterModal;
-  $('#campus-set-npc').onclick=campusNpcModal;
+  if($('#campus-set-npc'))$('#campus-set-npc').onclick=campusNpcModal;
   $('#campus-leave').onclick=()=>campusDestroy().then(()=>navigate('home'));
   const canvas=$('#campus-canvas');
   canvas.addEventListener('pointerdown',e=>{
@@ -198,7 +195,7 @@ function campusBind(){
     if(campus.dlg)campus.dlg.waved=true;
   };
   $('#campus-chat-form').onsubmit=campusSendChat;
-  $('#campus-chat-clear').onclick=async()=>{
+  if($('#campus-chat-clear'))$('#campus-chat-clear').onclick=async()=>{
     if(!await askConfirm(`清除「${CAMPUS_SCENE_DEFS[campus.scene].name}」嘅所有聊天訊息？`))return;
     try{const r=await api('/api/campus',{action:'chat_clear',scene:campus.scene});
       campus.chat=[];campus.chatKey='';campusRenderChat();toast(r.note||'已清除本場所聊天。');}catch(e){toast(e.message);}
@@ -207,14 +204,15 @@ function campusBind(){
 
 function campusStart(){
   if(campusRaf)cancelAnimationFrame(campusRaf);
-  if(campusInterval)clearInterval(campusInterval);
+  if(campusTimer)clearTimeout(campusTimer);
   campusLastFrame=performance.now();
   campusRaf=requestAnimationFrame(campusStep);
-  campusInterval=setInterval(campusPoll,1500);
   window.addEventListener('keydown',campusKeyDown);
   window.addEventListener('keyup',campusKeyUp);
   window.addEventListener('blur',campusBlur);
   window.addEventListener('beforeunload',campusBeacon);
+  document.addEventListener('visibilitychange',campusVisibility);
+  campusSchedulePoll();
 }
 function campusBlur(){
   // 切走視窗時放開所有按鍵，避免返嚟時角色自行一直行。
@@ -222,16 +220,30 @@ function campusBlur(){
   Object.keys(campusDpad).forEach(k=>{campusDpad[k]=false;});
   if(campus)campus.target=null;
 }
+function campusVisibility(){
+  if(!campus||typeof page==='undefined'||page!=='campus')return;
+  if(document.hidden){
+    if(campusTimer){clearTimeout(campusTimer);campusTimer=null;}
+    campusLeavePresence();
+  }else{
+    campus.left=false;
+    campusSchedulePoll();
+  }
+}
+function campusLeavePresence(){
+  if(!campus||campus.left)return Promise.resolve();
+  campus.left=true;
+  return api('/api/campus',{action:'leave'}).catch(()=>{});
+}
 function campusDestroy(){
   if(campusRaf){cancelAnimationFrame(campusRaf);campusRaf=null;}
-  if(campusInterval){clearInterval(campusInterval);campusInterval=null;}
+  if(campusTimer){clearTimeout(campusTimer);campusTimer=null;}
   window.removeEventListener('keydown',campusKeyDown);
   window.removeEventListener('keyup',campusKeyUp);
   window.removeEventListener('blur',campusBlur);
   window.removeEventListener('beforeunload',campusBeacon);
-  if(!campus||campus.left)return Promise.resolve();
-  campus.left=true;
-  return api('/api/campus',{action:'leave'}).catch(()=>{});
+  document.removeEventListener('visibilitychange',campusVisibility);
+  return campusLeavePresence();
 }
 function campusBeacon(){
   if(!campus||campus.left)return;
@@ -255,22 +267,33 @@ function campusKeyDown(e){
 }
 function campusKeyUp(e){campusKeys.delete(e.key.toLowerCase());}
 
-function campusPoll(){
+function campusPollDelay(){
+  if(!campus||document.hidden)return 2500;
+  // 行緊／傾緊偈就加密同步，靜止就放慢；單次 sync 同時帶回位置、聊天同 NPC，
+  // 唔使用 WebSocket 長期霸住伺服器連線額度。
+  if(campus.walking||campus.dlg||performance.now()-(campus.lastMoveAt||0)<2500)return 850;
+  return 2000;
+}
+function campusSchedulePoll(){
+  if(campusTimer)clearTimeout(campusTimer);
+  if(!campus||typeof page==='undefined'||page!=='campus')return;
+  campusTimer=setTimeout(campusPoll,campusPollDelay());
+}
+async function campusPoll(){
   if(typeof page==='undefined'||page!=='campus'||!campus){campusDestroy();return;}
+  if(document.hidden){campusSchedulePoll();return;}
   const sc=campus.scene;
-  api('/api/campus',{action:'presence',scene:sc,x:Math.floor(campus.px/CAMPUS_TILE),y:Math.floor(campus.py/CAMPUS_TILE),face:campus.face})
-    .then(()=>api('/api/campus?scene='+encodeURIComponent(sc)))
-    .then(data=>{
-      if(!campus||typeof page==='undefined'||page!=='campus')return;
-      campus.online=data.online||[];
-      if(Array.isArray(data.npcs))campus.npcs=data.npcs;
-      campus.chat=data.chat||[];
-      if(data.progress)campus.progress=data.progress;
-      if(data.quests)campus.quests=data.quests;
-      if(data.memories)campus.memories=data.memories;
-      if(data.topics)campus.topics=data.topics;
-      campusRenderProgress();campusRenderChat();campusRenderHud();campusRender();
-    }).catch(()=>{});
+  try{
+    const data=await api('/api/campus',{action:'sync',scene:sc,
+      x:Math.floor(campus.px/CAMPUS_TILE), y:Math.floor(campus.py/CAMPUS_TILE),
+      face:campus.face, walking:!!campus.walking});
+    if(!campus||typeof page==='undefined'||page!=='campus')return;
+    campus.online=data.online||[];
+    if(Array.isArray(data.npcs))campus.npcs=data.npcs;
+    campus.chat=data.chat||[];
+    campusRenderProgress();campusRenderChat();campusRenderHud();campusRender();
+  }catch(_){}
+  campusSchedulePoll();
 }
 
 function campusSolidAt(x,y){
@@ -306,7 +329,7 @@ function campusStep(now){
     const nx=campus.px+dx*speed, ny=campus.py+dy*speed;
     if(campusFree(nx,campus.py))campus.px=nx;
     if(campusFree(campus.px,ny))campus.py=ny;
-    campus.moved=true;
+    campus.moved=true;campus.lastMoveAt=performance.now();
     const def=CAMPUS_SCENE_DEFS[campus.scene];
     for(const ex of def.exits){
       const tx=campus.px/CAMPUS_TILE,ty=campus.py/CAMPUS_TILE;
@@ -317,7 +340,7 @@ function campusStep(now){
         campusRenderDialogue();campusRenderChat();campusRenderHud();
         toast(ex.label);
         campusEvent('scene',campus.scene);
-        campusPoll();
+        campusSchedulePoll();
         break;
       }
     }
@@ -348,7 +371,7 @@ function campusNearby(){
   return best;
 }
 function campusSmoothActors(dt){
-  // 其他老師每 1.5 秒先上報一次整格座標，於幀間平滑追向目標，避免一格一格跳。
+  // 其他師生每 0.85–2 秒上報一次整格座標，於幀間平滑追向目標，避免一格一格跳。
   const map=campus.actorPos||(campus.actorPos={}),seen=new Set();
   for(const o of campus.online||[]){
     if(o.userId===S.user.id)continue;
@@ -368,20 +391,24 @@ function campusActors(){
   const pos=campus.actorPos||{};
   const others=(campus.online||[]).filter(o=>o.scene===campus.scene&&o.userId!==S.user.id)
     .map(o=>{const p=pos[o.userId]||{x:o.x*CAMPUS_TILE+16,y:o.y*CAMPUS_TILE+16};
-      return {...o,sprite:o.sprite||0,x:p.x,y:p.y,isPlayer:true,mood:'happy'};});
+      const walking=!!o.walking;
+      return {...o,sprite:o.sprite||0,x:p.x,y:p.y,
+        face:o.face||'down',walking,
+        gaitFrame:walking?(Math.floor(performance.now()/150)%2):0,
+        isPlayer:true,mood:'happy'};});
   return npcs.concat(others);
 }
 function campusOpenDialogue(actor){
   campus.dlg={name:actor.name,npcId:actor.isNpc?actor.id:null,
     lines:actor.lines&&actor.lines.length?actor.lines:['你好呀！今日一齊返學？'],
-    index:0,isPlayer:!!actor.isPlayer};
+    index:0,isPlayer:!!actor.isPlayer,teacher:!!actor.teacher};
   campusRenderDialogue();
   if(actor.isNpc)campusEvent('dialogue',actor.id);
 }
 function campusRenderDialogue(){
   const d=campus.dlg,box=$('#campus-dlg-topics');
   if(d){
-    $('#campus-speaker').textContent=d.name+(d.isPlayer?'（線上老師）':'（NPC）');
+    $('#campus-speaker').textContent=d.name+(d.isPlayer?(d.teacher?'（線上老師）':'（線上同學）'):'（NPC）');
     $('#campus-line').textContent=d.lines[d.index]+(d.index<d.lines.length-1?'  ▶':'');
   }else{
     $('#campus-speaker').textContent='導覽';
@@ -408,7 +435,7 @@ function campusRenderHud(){
   campus.hudKey=key;
   $('#campus-clock').textContent=key.split('|')[0];
   $('#campus-scene-name').textContent=sceneName;
-  $('#campus-online').textContent='本場所 '+here+' 位老師';
+  $('#campus-online').textContent='本場所 '+here+' 人';
   $('#campus-chat-title').textContent=sceneName+'聊天室';
   $('#campus-chat-pill').textContent=here+' 人在線';
   $('#campus-hint').textContent=near?`按 E 或點「${near.name}」傾偈 · ${sceneName}`:'WASD／方向鍵走動，或點地面行過去；靠近人物按 E 傾偈';
@@ -421,7 +448,7 @@ function campusRenderChat(){
   if(key===campus.chatKey)return;
   campus.chatKey=key;
   const stamp=at=>{const d=new Date((at||0)*1000);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
-  box.innerHTML=list.length?list.map(m=>`<div class="mp-campus-msg${m.userId===S.user.id?' me':''}"><b>${esc(m.name)}</b><time>${stamp(m.at)}</time>${esc(m.message)}</div>`).join(''):'<div class="mp-campus-msg"><b>系統</b>呢個場所暫時冇訊息，打招呼啦～</div>';
+  box.innerHTML=list.length?list.map(m=>`<div class="mp-campus-msg${m.userId===S.user.id?' me':''}"><b>${m.userId?`<span class="role-tag${m.teacher?' teacher':''}">${m.teacher?'師':'學'}</span>`:''}${esc(m.name)}</b><time>${stamp(m.at)}</time>${esc(m.message)}</div>`).join(''):'<div class="mp-campus-msg"><b>系統</b>呢個場所暫時冇訊息，打招呼啦～</div>';
   box.scrollTop=box.scrollHeight;
 }
 async function campusSendChat(e){
@@ -513,12 +540,6 @@ function campusAlbumModal(){
 }
 
 /* ── 16-bit 像素繪製 ── */
-function campusActorGait(t,seed){
-  // 企定一陣、再踏兩三步，令課室入面嘅 NPC 有生氣但唔會搖來搖去。
-  const phase=(t+seed)%3200;
-  if(phase<2100)return {frame:0,walking:false};
-  return {frame:Math.floor((phase-2100)/230)%2,walking:true};
-}
 function campusDrawSprite(ctx,cx,footY,spec,dir,frame,scale=1,walking=false){
   const hero=CAMPUS_SPRITES.hero, npc=CAMPUS_SPRITES.npc;
   const heroWalk=CAMPUS_SPRITES.heroWalk, npcWalk=CAMPUS_SPRITES.npcWalk;
@@ -591,11 +612,10 @@ function campusRender(){
       campusDrawSprite(ctx,campus.px,campus.py,campus.character,campus.face,
         campus.walking?frame:0,1,!!campus.walking);
     }else{
-      const gait=a.isNpc
-        ? {frame:a.gaitFrame||0,walking:!!a.walking}
-        : campusActorGait(t,Math.round(a.x*7+a.y*13+(a.id||0)*97));
+      // NPC 永遠企定（frame 0、唔踏步）；其他線上師生只喺伺服器上報 walking 時先播步行幀。
+      const gait={frame:a.walking?(Math.floor(t/150)%2):0,walking:!!a.walking};
       campusDrawSprite(ctx,a.x,a.y,a,a.face||'down',gait.frame,1,gait.walking);
-      const label=a.name||'老師';
+      const label=a.name||(a.teacher?'老師':'同學');
       ctx.font='700 13px system-ui,sans-serif';
       const tw=ctx.measureText(label).width;
       const bx=Math.round(a.x-tw/2-6),by=Math.round(a.y-110);
@@ -613,7 +633,7 @@ function campusRender(){
   campusRenderHud();
 }
 
-/* ── 老師設定角色／NPC ── */
+/* ── 角色／NPC 設定（NPC 管理只提供教師） ── */
 function campusOptions(list,current){
   return list.map(([v,l])=>`<option value="${esc(v)}"${v===current?' selected':''}>${esc(l)}</option>`).join('');
 }
@@ -622,7 +642,7 @@ function campusCharacterModal(){
   const c=campus.character||{};
   modal(`<div class="mp-campus-editor" id="campus-char-editor">
     <p class="eyebrow">CHARACTER SETUP</p><h2>設定我的校園角色</h2>
-    <p class="modal-intro">只限教師帳號使用，設定會保存在伺服器，其他老師見到你時會顯示呢個 16-bit 造型。</p>
+    <p class="modal-intro">設定會保存在伺服器，其他師生見到你時會顯示呢個 16-bit 造型同暱稱；唔建議填真實姓名。</p>
     <div class="preview-wrap"><canvas class="preview-canvas" id="campus-char-preview" width="64" height="96"></canvas>
       <div class="preview-info"><strong id="campus-char-preview-name">${esc(c.name||S.user.name)}</strong><br>白短袖翻領上衣、深藍紫格紋領結、深灰裙／褲<br><small>16-bit 像素造型 · 不顯示真實姓名或校徽</small></div></div>
     <div class="field"><label for="cc-name">顯示名稱（建議用暱稱）</label><input id="cc-name" maxlength="20" value="${esc(c.name||S.user.name)}"></div>

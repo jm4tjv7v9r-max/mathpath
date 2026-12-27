@@ -107,7 +107,7 @@ function shell(){// 「新手上路」放最後——那是第一次來看的，
       return head+kids;
     }).join('');
   }else{
-    let nav=[['home','首頁'],['classroom','課堂'],['bank','智能題庫'],['practice','自主練習'],['homework','測驗與作業'],['mock','競賽訓練'],['mistakes','錯題本'],['growth','學習分析']];
+    let nav=[['home','首頁'],['classroom','課堂'],['bank','智能題庫'],['practice','自主練習'],['homework','測驗與作業'],['mock','競賽訓練'],['mistakes','錯題本'],['growth','學習分析'],['campus','校園冒險','campus']];
     if(S.user?.role!=='student')nav=nav.filter(([id])=>id!=='mock');
     navHtml=nav.map(([id,label,ic])=>navRow(id,label,page===id,false,ic)).join('');
   }

@@ -502,7 +502,16 @@ CAMPUS_BOTTOMS = ('skirt', 'trousers')
 CAMPUS_BAGS = ('navy', 'plum', 'teal', 'amber')
 CAMPUS_ACCESSORIES = ('none', 'clip', 'books', 'note', 'headphones', 'tray', 'pen')
 CAMPUS_MOODS = ('happy', 'calm', 'busy', 'excited', 'shy')
-CAMPUS_CHAT_BLOCK = ('身份證', '電話號碼', '住址', '密碼', '微信', 'whatsapp', 'ig', 'instagram', 'LINE')
+CAMPUS_CHAT_BLOCK = (
+    '身份證', '身份证', '電話號碼', '电话号码', '電話', '电话', '手機號', '手机号',
+    '住址', '地址', '密碼', '密码', '微信', 'wechat', 'whatsapp', 'qq',
+    'ig', 'instagram', 'LINE', 'telegram', 'facebook', '電郵', '邮箱', 'email',
+    'http://', 'https://', 'www.',
+)
+CAMPUS_CHAT_PATTERNS = (re.compile(r'\d{8,}'), re.compile(r'\d{3,4}[\s-]?\d{3,4}[\s-]?\d{3,4}'))
+CAMPUS_TEACHER_ACTIONS = frozenset(('add_npc', 'update_npc', 'delete_npc', 'reset_npcs', 'chat_clear'))
+CAMPUS_CHAT_MIN_GAP = 1.5
+CAMPUS_CHAT_MAX_PER_MIN = 10
 # ── P2：小任務、話題卡、回憶卡（進度由伺服器判定，前端只上報事件）──
 CAMPUS_NEWJEANS = ('minji', 'hanni', 'danielle', 'haerin', 'hyein')
 CAMPUS_QUESTS = (
@@ -557,6 +566,32 @@ def campus_choice(val, choices, label):
     if s not in choices:
         fail(400, f'{label}選項不正確。')
     return s
+
+
+def campus_moderate(text):
+    """攔截個人資料、聯絡方式與網址，避免師生在公開場所聊天時外洩私隱。"""
+    low = text.casefold()
+    if (any(bad.casefold() in low for bad in CAMPUS_CHAT_BLOCK)
+            or any(p.search(text) for p in CAMPUS_CHAT_PATTERNS)):
+        fail(400, '訊息包含不宜分享的個人資訊，已攔截。')
+
+
+def campus_nickname(val, user, label='角色名稱'):
+    """角色暱稱：不可含水牌／聯絡方式；學生唔可以改用真實姓名。"""
+    name = campus_text(val, label, 20)
+    campus_moderate(name)
+    if user['role'] != 'teacher':
+        real = (dict(user).get('name') or '').strip()
+        if len(real) >= 2 and real.casefold() in name.casefold():
+            fail(400, '請用暱稱，唔好直接用真實姓名。')
+    return name
+
+
+def campus_display_name(role, char_name, user_id, real_name=''):
+    """顯示名稱：有設定暱稱用暱稱；否則老師用本名，學生一律用匿名代號。"""
+    if char_name:
+        return char_name
+    return real_name if role == 'teacher' else '同學%02d' % int(user_id)
 
 
 def campus_clean_npc(raw):
@@ -6760,7 +6795,8 @@ class Application:
                 CREATE TABLE IF NOT EXISTS campus_presence (
                     user_id INTEGER PRIMARY KEY REFERENCES users(id),
                     scene TEXT NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL,
-                    face TEXT NOT NULL DEFAULT 'down', updated_at REAL NOT NULL);
+                    face TEXT NOT NULL DEFAULT 'down', walking INTEGER NOT NULL DEFAULT 0,
+                    updated_at REAL NOT NULL);
                 CREATE TABLE IF NOT EXISTS campus_chat (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     user_id INTEGER NOT NULL REFERENCES users(id),
@@ -7050,6 +7086,9 @@ class Application:
             cols = {r['name'] for r in db.execute('PRAGMA table_info(campus_characters)').fetchall()}
             if cols and 'sprite' not in cols:
                 db.execute('ALTER TABLE campus_characters ADD COLUMN sprite INTEGER NOT NULL DEFAULT 0')
+            pcols = {r['name'] for r in db.execute('PRAGMA table_info(campus_presence)').fetchall()}
+            if pcols and 'walking' not in pcols:
+                db.execute('ALTER TABLE campus_presence ADD COLUMN walking INTEGER NOT NULL DEFAULT 0')
             load_topic_tree(db)
         os.chmod(self.db_path, 0o600)
         self.reload_ai()
@@ -11723,10 +11762,12 @@ class Application:
         return {'ok': True, 'topicTree': clean, 'topics': list(clean), 'note': note}, headers
 
     def _dispatch_campus(self, method, path, body, user, query, headers):
-        """校園冒險（Phase 1）：只限教師帳號，含角色設定、NPC 設定、位置同步與課室聊天。"""
+        """校園冒險（P3）：師生都可進入；NPC 管理同聊天清除只限教師。"""
         if path != '/api/campus':
             return None
-        self.teacher(user)
+        if not user:
+            fail(401, '請先登入。')
+        is_teacher = user['role'] == 'teacher'
         scene = dict(parse_qsl(query or '')).get('scene')
         if scene is not None and scene not in CAMPUS_SCENES:
             fail(400, '找不到此場景。')
@@ -11759,7 +11800,8 @@ class Application:
                 return {'name': row['name'], 'hair': row['hair'], 'hairColor': row['hair_color'],
                         'bottom': row['bottom'], 'bag': row['bag'], 'sprite': row['sprite'],
                         'isDefault': False}
-            return {'name': user['name'], 'hair': 'long', 'hairColor': 'dark',
+            return {'name': campus_display_name(user['role'], '', user['id'], user['name']),
+                    'hair': 'long', 'hairColor': 'dark',
                     'bottom': 'skirt', 'bag': 'navy', 'sprite': 0, 'isDefault': True}
 
         def progress_of(db):
@@ -11782,32 +11824,39 @@ class Application:
         def online_of(db):
             now = time.time()
             db.execute('DELETE FROM campus_presence WHERE updated_at < ?', (now - 60,))
-            rows = db.execute('''SELECT p.user_id, p.scene, p.x, p.y, p.face, p.updated_at, u.name,
+            rows = db.execute('''SELECT p.user_id, p.scene, p.x, p.y, p.face, p.walking,
+                                        p.updated_at, u.name, u.role,
+                                        COALESCE(c.name, '') AS char_name,
                                         COALESCE(c.sprite, 0) AS sprite
                                  FROM campus_presence p JOIN users u ON u.id = p.user_id
                                  LEFT JOIN campus_characters c ON c.user_id = p.user_id
                                  ORDER BY p.updated_at DESC''').fetchall()
-            return [{'userId': r['user_id'], 'name': r['name'], 'scene': r['scene'],
+            return [{'userId': r['user_id'],
+                     'name': campus_display_name(r['role'], r['char_name'], r['user_id'], r['name']),
+                     'teacher': r['role'] == 'teacher', 'scene': r['scene'],
                      'x': r['x'], 'y': r['y'], 'face': r['face'],
+                     'walking': bool(r['walking']),
                      'sprite': r['sprite']} for r in rows]
 
         def chat_of(db, sc):
             if not sc:
                 return []
-            rows = db.execute('''SELECT c.id, c.user_id, COALESCE(ch.name, u.name) AS name,
-                                        c.message, c.at
+            rows = db.execute('''SELECT c.id, c.user_id, c.message, c.at, u.name, u.role,
+                                        COALESCE(ch.name, '') AS char_name
                                  FROM campus_chat c JOIN users u ON u.id = c.user_id
                                  LEFT JOIN campus_characters ch ON ch.user_id = c.user_id
                                  WHERE c.scene=? ORDER BY c.id DESC LIMIT 40''', (sc,)).fetchall()
-            return [{'id': r['id'], 'userId': r['user_id'], 'name': r['name'],
+            return [{'id': r['id'], 'userId': r['user_id'],
+                     'name': campus_display_name(r['role'], r['char_name'], r['user_id'], r['name']),
+                     'teacher': r['role'] == 'teacher',
                      'message': r['message'], 'at': r['at']} for r in reversed(rows)]
 
         if method == 'GET':
             assets = {f: Handler.asset_version(f, self.static_dir)
                       for f in ('campus.css',) + CAMPUS_STATIC_FILES}
             with self.db() as db:
-                return {'beta': 'teacher', 'scenes': CAMPUS_SCENES, 'assets': assets,
-                        'npcs': load_npcs(db), 'character': character_of(db),
+                return {'beta': 'open', 'canManage': is_teacher, 'scenes': CAMPUS_SCENES,
+                        'assets': assets, 'npcs': load_npcs(db), 'character': character_of(db),
                         'progress': progress_of(db), 'quests': CAMPUS_QUESTS,
                         'memories': CAMPUS_MEMORIES,
                         'topics': {k: v[0] for k, v in CAMPUS_TOPICS.items()},
@@ -11816,8 +11865,10 @@ class Application:
             fail(404, '找不到此 API 或不支援此操作。')
         body = body if isinstance(body, dict) else {}
         action = campus_text(body.get('action'), '操作', 30)
+        if action in CAMPUS_TEACHER_ACTIONS and not is_teacher:
+            self.teacher(user)
         if action == 'set_character':
-            name = campus_text(body.get('name'), '角色名稱', 20)
+            name = campus_nickname(body.get('name'), user, '角色名稱')
             hair = campus_choice(body.get('hair', 'long'), CAMPUS_HAIRS, '髮型')
             hair_color = campus_choice(body.get('hairColor', 'dark'), CAMPUS_HAIR_COLORS, '髮色')
             bottom = campus_choice(body.get('bottom', 'skirt'), CAMPUS_BOTTOMS, '下裝')
@@ -11897,7 +11948,7 @@ class Application:
                 reply = '同你傾過幾次，越嚟越熟絡啦～ ' + reply
             return {'ok': True, 'reply': reply, 'topicLabel': label, 'affinity': affinity,
                     'progress': state, 'newQuests': unlocked, 'newMemories': new_mem}, headers
-        if action == 'presence':
+        if action in ('presence', 'sync'):
             scene = campus_choice(body.get('scene'), CAMPUS_SCENES, '所在場所')
             try:
                 x = int(body.get('x', 6))
@@ -11907,13 +11958,17 @@ class Application:
             if not (1 <= x <= 18 and 1 <= y <= 11):
                 fail(400, '座標超出場景範圍。')
             face = campus_choice(body.get('face', 'down'), ('up', 'down', 'left', 'right'), '面向')
+            walking = 1 if body.get('walking') else 0
             now = time.time()
             with self.db() as db:
                 db.execute('''INSERT OR REPLACE INTO campus_presence
-                              (user_id, scene, x, y, face, updated_at) VALUES(?,?,?,?,?,?)''',
-                           (user['id'], scene, x, y, face, now))
-                online = online_of(db)
-            return {'ok': True, 'online': online}, headers
+                              (user_id, scene, x, y, face, walking, updated_at) VALUES(?,?,?,?,?,?,?)''',
+                           (user['id'], scene, x, y, face, walking, now))
+                res = {'ok': True, 'online': online_of(db)}
+                if action == 'sync':
+                    # 位置、在線名單、聊天同 NPC 名冊一次來回帶返，減少輪詢連線數。
+                    res.update({'chat': chat_of(db, scene), 'npcs': load_npcs(db), 'at': now})
+            return res, headers
         if action == 'leave':
             with self.db() as db:
                 db.execute('DELETE FROM campus_presence WHERE user_id=?', (user['id'],))
@@ -11922,15 +11977,20 @@ class Application:
         if action == 'chat':
             scene = campus_choice(body.get('scene'), CAMPUS_SCENES, '所在場所')
             msg = campus_text(body.get('message'), '訊息', 120)
-            low = msg.casefold()
-            if any(bad.casefold() in low for bad in CAMPUS_CHAT_BLOCK) or re.search(r'\d{8,}', msg):
-                fail(400, '訊息包含不宜分享的個人資訊，已攔截。')
+            campus_moderate(msg)
             now = time.time()
             with self.db() as db:
-                last = db.execute('SELECT at FROM campus_chat WHERE user_id=? ORDER BY id DESC LIMIT 1',
-                                  (user['id'],)).fetchone()
-                if last and now - last['at'] < 1.5:
+                recent = db.execute('''SELECT at, message FROM campus_chat
+                                       WHERE user_id=? ORDER BY id DESC LIMIT ?''',
+                                    (user['id'], CAMPUS_CHAT_MAX_PER_MIN)).fetchall()
+                if recent and now - recent[0]['at'] < CAMPUS_CHAT_MIN_GAP:
                     fail(429, '訊息太快了，請稍等一下再發送。')
+                if not is_teacher:
+                    burst = [r for r in recent if now - r['at'] < 60]
+                    if len(burst) >= CAMPUS_CHAT_MAX_PER_MIN:
+                        fail(429, '短時間內發太多訊息，請稍等一下。')
+                    if burst and burst[0]['message'] == msg:
+                        fail(429, '唔好重複發送同一句訊息。')
                 db.execute('INSERT INTO campus_chat(user_id, scene, message, at) VALUES(?,?,?,?)',
                            (user['id'], scene, msg, now))
                 chat = chat_of(db, scene)

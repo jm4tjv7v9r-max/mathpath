@@ -530,14 +530,12 @@ class APITests(unittest.TestCase):
             server.load_topic_tree(db)
         self.assertIn('自訂二章', server.TOPIC_TREE)
 
-    def test_campus_teacher_only_character_npc_presence_and_chat(self):
-        """校園冒險 Phase 1：僅教師可進入；角色設定、NPC 管理、在線同步、聊天過濾與節流。"""
+    def test_campus_character_npc_presence_and_chat(self):
+        """校園冒險：角色設定、NPC 管理、在線同步、聊天過濾與節流。"""
         self.request('GET', '/api/campus', expect=401)
-        self.request('GET', '/api/campus', cookie=self.student, expect=403)
-        self.request('POST', '/api/campus', {'action': 'set_character', 'name': 'X'},
-                     cookie=self.student, expect=403)
         _, data, _ = self.request('GET', '/api/campus', cookie=self.teacher, expect=200)
-        self.assertEqual(data['beta'], 'teacher')
+        self.assertEqual(data['beta'], 'open')
+        self.assertTrue(data['canManage'])
         self.assertEqual(len(data['npcs']), 13)
         by_name = {n['name']: n for n in data['npcs']}
         self.assertEqual({by_name[k]['scene'] for k in ('Minji', 'Hanni', 'Danielle', 'Haerin', 'Hyein')},
@@ -641,6 +639,70 @@ class APITests(unittest.TestCase):
         self.assertEqual(by_name['Danielle']['sprite'], 2)
         self.assertEqual(by_name['Haerin']['sprite'], 3)
         self.assertTrue(server.query_allowed('/api/campus', '?scene=gate'))
+
+    def test_campus_p3_student_access_privacy_moderation_and_sync(self):
+        """P3：學生可進入校園、用匿名暱稱；NPC 管理同聊天清除仍限教師；聊天審核＋單次同步。"""
+        self.request('GET', '/api/campus', expect=401)
+        _, r, _ = self.request('GET', '/api/campus', cookie=self.student, expect=200)
+        self.assertEqual(r['beta'], 'open')
+        self.assertFalse(r['canManage'])
+        with self.app.db() as db:
+            stu = db.execute("SELECT id, name FROM users WHERE username='student'").fetchone()
+        self.assertNotEqual(r['character']['name'], stu['name'])
+        self.assertTrue(r['character']['name'].startswith('同學'))
+        # 學生唔可以將真實姓名或聯絡方式 set 做角色名
+        self.request('POST', '/api/campus', {'action': 'set_character', 'name': stu['name']},
+                     cookie=self.student, expect=400)
+        self.request('POST', '/api/campus', {'action': 'set_character', 'name': '約我微信'},
+                     cookie=self.student, expect=400)
+        _, r, _ = self.request('POST', '/api/campus',
+                               {'action': 'set_character', 'name': '小數迷', 'sprite': 5},
+                               cookie=self.student, expect=200)
+        self.assertEqual(r['character']['name'], '小數迷')
+        self.assertEqual(r['character']['sprite'], 5)
+        # 單次 sync 同時回傳位置、在線名單、聊天同 NPC
+        _, r, _ = self.request('POST', '/api/campus',
+                               {'action': 'sync', 'scene': 'class1', 'x': 8, 'y': 7,
+                                'face': 'up', 'walking': True},
+                               cookie=self.student, expect=200)
+        self.assertEqual(r['online'][0]['name'], '小數迷')
+        self.assertFalse(r['online'][0]['teacher'])
+        self.assertTrue(r['online'][0]['walking'])
+        self.assertIn('chat', r)
+        npcs = r['npcs']
+        _, r, _ = self.request('POST', '/api/campus',
+                               {'action': 'chat', 'scene': 'class1', 'message': '哈囉大家！'},
+                               cookie=self.student, expect=200)
+        self.assertEqual(r['chat'][-1]['name'], '小數迷')
+        self.assertFalse(r['chat'][-1]['teacher'])
+        # 只限教師：NPC 增刪改／還原、清除聊天
+        for act, extra in (('add_npc', {'npc': dict(npcs[0], id='s_custom')}),
+                           ('delete_npc', {'id': 'minji'}),
+                           ('reset_npcs', {}),
+                           ('chat_clear', {'scene': 'class1'})):
+            self.request('POST', '/api/campus', dict(action=act, **extra),
+                         cookie=self.student, expect=403)
+        # 聊天審核：個人資料、電話、網址、重複洗版
+        for bad in ('加我微信 abc', '我嘅電話 9123 4567', '去 https://example.com', 'QQ 123456'):
+            self.request('POST', '/api/campus',
+                         {'action': 'chat', 'scene': 'class1', 'message': bad},
+                         cookie=self.student, expect=400)
+        self.request('POST', '/api/campus',
+                     {'action': 'chat', 'scene': 'class1', 'message': '哈囉大家！'},
+                     cookie=self.student, expect=429)
+        _, r, _ = self.request('POST', '/api/campus',
+                               {'action': 'progress_event', 'event': 'scene', 'key': 'lobby'},
+                               cookie=self.student, expect=200)
+        self.assertIn('first_steps', r['newQuests'])
+        # 老師見到學生時只顯示暱稱，並可執行管理操作
+        _, r, _ = self.request('GET', '/api/campus?scene=class1', cookie=self.teacher, expect=200)
+        self.assertEqual(r['chat'][-1]['name'], '小數迷')
+        self.assertEqual(r['online'][0]['name'], '小數迷')
+        self.assertTrue(r['canManage'])
+        _, r, _ = self.request('POST', '/api/campus',
+                               {'action': 'chat_clear', 'scene': 'class1'},
+                               cookie=self.teacher, expect=200)
+        self.assertEqual(r['chat'], [])
 
     def test_competition_topic_exists_with_subtopics(self):
         # 課外比賽題獨立成一個主分類，子分類依比賽／來源區分；

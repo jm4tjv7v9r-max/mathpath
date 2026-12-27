@@ -40,6 +40,8 @@
 .mp-campus-msg{font-size:calc(14px * var(--fs,1));line-height:1.55;background:#f3effb;color:#241c38;border:1px solid #d9d2e8;border-radius:8px;padding:7px 10px;word-break:break-word}
 .mp-campus-msg.me{background:#e8e1ff;border-color:#b9a9e6;border-left:4px solid #4b3d8f}
 .mp-campus-msg b{display:block;font-size:calc(12px * var(--fs,1));font-weight:700;color:#4b3d8f;margin-bottom:2px}
+.mp-campus-msg .role-tag{display:inline-block;font-size:11px;line-height:16px;padding:0 5px;margin-right:5px;border-radius:3px;background:#e6e0ff;color:#35276c;vertical-align:1px}
+.mp-campus-msg .role-tag.teacher{background:#f6e4b5;color:#5a3c08}
 .mp-campus-msg time{float:right;font-size:11px;color:#6b5e7f;font-weight:400}
 .mp-campus-chat-form{display:flex;gap:6px;padding:10px;border-top:1px solid #d9d2e8}
 .mp-campus-chat-form input{flex:1;min-width:0;border:2px solid #c9bfe0;border-radius:8px;padding:8px 10px;font-size:calc(14px * var(--fs,1));background:#fff;color:#241c38}
