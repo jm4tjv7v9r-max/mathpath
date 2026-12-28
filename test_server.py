@@ -818,6 +818,67 @@ class APITests(unittest.TestCase):
                                cookie=self.teacher, expect=200)
         self.assertNotIn(rid_a, [x['id'] for x in r['rooms']])
 
+    def test_campus_p5_collab_quests_and_activity(self):
+        """P5：同班 2 人同一場所同時在線解鎖合作任務＋共同回憶卡；教師活動分析只用暱稱。"""
+        with self.app.db() as db:
+            sid = db.execute("SELECT id FROM users WHERE username='student'").fetchone()['id']
+            db.execute('INSERT INTO users(username,name,role,password) VALUES(?,?,?,?)',
+                       ('stu2', '李小華', 'student', server.password_hash('Math1234!')))
+            s2 = db.execute("SELECT id FROM users WHERE username='stu2'").fetchone()['id']
+        stu2 = self.login('stu2', 'Math1234!')
+        _, r, _ = self.request('POST', '/api/campus', {'action': 'room_create', 'name': '共學班'},
+                               cookie=self.teacher, expect=200)
+        rid = r['room']['id']
+        self.request('POST', '/api/campus',
+                     {'action': 'room_add_student', 'roomId': rid, 'username': 'student'},
+                     cookie=self.teacher, expect=200)
+        self.request('POST', '/api/campus',
+                     {'action': 'room_add_student', 'roomId': rid, 'username': 'stu2'},
+                     cookie=self.teacher, expect=200)
+        for cookie, name in ((self.student, '小數迷'), (stu2, '阿樂')):
+            self.request('POST', '/api/campus', {'action': 'set_character', 'name': name},
+                         cookie=cookie, expect=200)
+        # 第一位學生入校門 → 未夠 2 人，不解鎖合作任務
+        _, r, _ = self.request('POST', '/api/campus',
+                               {'action': 'sync', 'scene': 'gate', 'x': 8, 'y': 8, 'face': 'down'},
+                               cookie=self.student, expect=200)
+        self.assertEqual(r['roomProgress']['collab'], [])
+        # 第二位學生同場所上線 → 伺服器判定解鎖「班門集合」＋共同回憶卡
+        _, r, _ = self.request('POST', '/api/campus',
+                               {'action': 'sync', 'scene': 'gate', 'x': 9, 'y': 8, 'face': 'down'},
+                               cookie=stu2, expect=200)
+        self.assertIn('collab_gate', r['newCollab'])
+        self.assertIn('mem_collab_gate', r['newMemories'])
+        self.assertEqual(r['roomProgress']['collab'], ['collab_gate'])
+        # 第一位學生下一輪 sync 都見到班級共學進度
+        _, r, _ = self.request('POST', '/api/campus',
+                               {'action': 'sync', 'scene': 'gate', 'x': 8, 'y': 8, 'face': 'down'},
+                               cookie=self.student, expect=200)
+        self.assertIn('collab_gate', r['roomProgress']['collab'])
+        # 唔同場所唔會觸發其他合作任務
+        _, r, _ = self.request('POST', '/api/campus',
+                               {'action': 'sync', 'scene': 'library', 'x': 8, 'y': 8, 'face': 'down'},
+                               cookie=stu2, expect=200)
+        self.assertNotIn('collab_library', r['newCollab'])
+        self.assertEqual(r['roomProgress']['collab'], ['collab_gate'])
+        # 教師活動分析：成員在線、動作統計、事件只用暱稱
+        _, r, _ = self.request('POST', '/api/campus',
+                               {'action': 'room_activity', 'roomId': rid},
+                               cookie=self.teacher, expect=200)
+        act = r['activity']
+        self.assertEqual(act['memberCount'], 3)
+        self.assertEqual(act['onlineCount'], 2)
+        names = {s['name'] for s in act['students']}
+        self.assertIn('小數迷', names)
+        self.assertIn('阿樂', names)
+        self.assertNotIn('陳小明', names)
+        self.assertTrue(act['counts'].get('enter', 0) >= 1)
+        self.assertEqual(act['progress']['collab'], ['collab_gate'])
+        # 學生唔可以攞活動分析
+        self.request('POST', '/api/campus',
+                     {'action': 'room_activity', 'roomId': rid},
+                     cookie=self.student, expect=403)
+
     def test_competition_topic_exists_with_subtopics(self):
         # 課外比賽題獨立成一個主分類，子分類依比賽／來源區分；
         # 這是教師用來按來源挑題的依據，不能被誤刪。

@@ -145,6 +145,8 @@ async function campusPage(){
       assets:data.assets||{}, progress:data.progress||{}, quests:data.quests||[],
       memories:data.memories||[], topics:data.topics||{}, isTeacher:isTeacher||!!data.canManage,
       room:data.room||{id:0,name:'未分班'}, rooms:data.rooms||[], myClasses:data.myClasses||[],
+      collab:data.collab||[], collabMemories:data.collabMemories||[],
+      roomProgress:data.roomProgress||{collab:[],memories:[]},
       minutes:8*60, dlg:null, lastSent:0,
       moved:false, lastMoveAt:0, walking:false, left:false, actorPos:{}};
     const cssLink=document.querySelector('link[data-campus-css]');
@@ -296,6 +298,8 @@ async function campusPoll(){
     campus.chat=data.chat||[];
     if(data.room)campus.room=data.room;
     if(Array.isArray(data.rooms))campus.rooms=data.rooms;
+    if(data.roomProgress)campus.roomProgress=data.roomProgress;
+    if(data.newCollab&&data.newCollab.length)campusShowCollabRewards(data.newCollab,data.newMemories);
     campusRenderProgress();campusRenderChat();campusRenderHud();campusRender();
   }catch(_){}
   campusSchedulePoll();
@@ -486,6 +490,14 @@ function campusShowRewards(quests,memories){
     if(q)toast('完成任務「'+q.title+'」'+(q.memory&&mmap[q.memory]?'，解鎖回憶卡「'+mmap[q.memory].title+'」':'')+'！');
   });
 }
+function campusShowCollabRewards(collab,memories){
+  const cmap={};((campus.collab)||[]).forEach(c=>{cmap[c.id]=c;});
+  const mmap={};((campus.collabMemories)||[]).forEach(m=>{mmap[m.id]=m;});
+  (collab||[]).forEach(id=>{
+    const c=cmap[id];
+    if(c)toast('班級共學任務「'+c.title+'」完成！'+(c.memory&&mmap[c.memory]?'解鎖共同回憶卡「'+mmap[c.memory].title+'」':''));
+  });
+}
 async function campusEvent(event,key){
   if(!campus)return;
   try{
@@ -509,17 +521,27 @@ async function campusTopic(topic){
 }
 function campusQuestModal(){
   const p=campus.progress||{},done=new Set(p.done||[]);
+  const rp=(campus.roomProgress||{}),rDone=new Set(rp.collab||[]);
   const qmap={};(campus.quests||[]).forEach(q=>{qmap[q.memory]=q;});
   const mmap={};(campus.memories||[]).forEach(m=>{mmap[m.id]=m;});
+  const cmap={};(campus.collab||[]).forEach(c=>{cmap[c.memory]=c;});
+  const cMem={};(campus.collabMemories||[]).forEach(m=>{cMem[m.id]=m;});
   modal(`<div class="mp-campus-editor">
     <p class="eyebrow">CAMPUS QUESTS</p><h2>校園任務日誌</h2>
-    <p class="modal-intro">完成 ${done.size} / ${(campus.quests||[]).length} 項任務；每項任務會解鎖一張回憶卡。</p>
+    <p class="modal-intro">個人完成 ${done.size} / ${(campus.quests||[]).length} 項；另有班級共學 ${rDone.size} / ${(campus.collab||[]).length} 項，同班同學一齊喺同一場所即可解鎖。</p>
     <div class="mp-campus-quest-list">${(campus.quests||[]).map(q=>{
       const ok=done.has(q.id),mem=mmap[q.memory];
       return `<div class="mp-campus-quest ${ok?'done':''}"><div class="q-mark">${ok?'✓':'○'}</div>
         <div><strong>${esc(q.title)}</strong><small>${esc(q.desc)}</small>
         <small class="q-mem">回憶卡：${esc(mem?mem.title:q.memory)}</small></div></div>`;
     }).join('')}</div>
+    <div class="mp-campus-collab-block"><h3>班級共學任務 <span>${rDone.size}/${(campus.collab||[]).length}</span></h3>
+    <div class="mp-campus-quest-list collab">${(campus.collab||[]).map(c=>{
+      const ok=rDone.has(c.id),mem=cMem[c.memory];
+      return `<div class="mp-campus-quest ${ok?'done':''}"><div class="q-mark">${ok?'✓':'○'}</div>
+        <div><strong>${esc(c.title)}</strong><small>${esc(c.desc)}</small>
+        <small class="q-mem">共同回憶卡：${esc(mem?mem.title:c.memory)}</small></div></div>`;
+    }).join('')}</div></div>
     <div class="mp-campus-stat">到訪場所 ${((p.visited)||[]).length} / 11 · 傾過嘅 NPC ${((p.talked)||[]).length} · 話題交流 ${p.topics||0} 次</div>
     <div class="modal-actions"><button type="button" class="secondary" id="cq-close">關閉</button>
       <button type="button" class="primary" id="cq-album">查看回憶相簿</button></div>
@@ -529,9 +551,11 @@ function campusQuestModal(){
 }
 function campusAlbumModal(){
   const got=new Set((campus.progress&&campus.progress.memories)||[]);
+  const rGot=new Set((campus.roomProgress&&campus.roomProgress.memories)||[]);
+  const cMem={};(campus.collabMemories||[]).forEach(m=>{cMem[m.id]=m;});
   modal(`<div class="mp-campus-editor">
     <p class="eyebrow">MEMORY ALBUM</p><h2>校園回憶相簿</h2>
-    <p class="modal-intro">已收藏 ${got.size} / ${(campus.memories||[]).length} 張。完成任務即可解鎖。</p>
+    <p class="modal-intro">個人已收藏 ${got.size} / ${(campus.memories||[]).length} 張；班級共學 ${rGot.size} / ${(campus.collabMemories||[]).length} 張。</p>
     <div class="mp-campus-album">${(campus.memories||[]).map(m=>{
       const ok=got.has(m.id);
       return `<div class="mp-campus-card ${ok?'unlocked':'locked'}"
@@ -539,6 +563,14 @@ function campusAlbumModal(){
         <div class="card-body"><strong>${ok?esc(m.title):'尚未解鎖'}</strong>
         <small>${ok?esc(m.caption):'繼續完成任務，收集呢段校園回憶。'}</small></div></div>`;
     }).join('')}</div>
+    ${(campus.collabMemories||[]).length?`<div class="mp-campus-collab-block"><h3>班級共同回憶 <span>${rGot.size}/${(campus.collabMemories||[]).length}</span></h3>
+    <div class="mp-campus-album">${(campus.collabMemories||[]).map(m=>{
+      const ok=rGot.has(m.id);
+      return `<div class="mp-campus-card ${ok?'unlocked':'locked'}"
+        ${ok?`style="background-image:linear-gradient(180deg,rgba(33,26,56,.15),rgba(33,26,56,.88)),url('${esc(campusAsset('campus-bg-'+m.scene+'.webp'))}')"`:''}>
+        <div class="card-body"><strong>${ok?esc(m.title):'尚未解鎖'}</strong>
+        <small>${ok?esc(m.caption):'同班同學一齊到訪同一場所，就會解鎖呢張共同回憶卡。'}</small></div></div>`;
+    }).join('')}</div></div>`:''}
     <div class="modal-actions"><button type="button" class="secondary" id="ca-close">關閉</button>
       <button type="button" class="primary" id="ca-quests">返回任務日誌</button></div>
   </div>`);
@@ -759,6 +791,10 @@ async function campusManageModal(){
         <div id="cm-mutes"></div>
         <div class="mp-campus-mod-list" id="cm-mod"></div>
       </section>
+      <section class="manage-pane"><h3>班級活動分析 <small>目前巡查班級 · 只用暱稱</small></h3>
+        <div class="manage-form"><button type="button" id="cm-act-refresh">重新整理</button></div>
+        <div id="cm-act"></div>
+      </section>
     </div>
     <div class="modal-actions"><button type="button" class="secondary" id="cm-close">關閉</button></div>
   </div>`);
@@ -773,7 +809,7 @@ async function campusManageModal(){
         const r=await api('/api/campus',{action:'room_switch',roomId:Number(b.dataset.cmSwitch)});
         campus.rooms=r.rooms||[];campus.room=r.room||campus.room;
         campus.online=r.online||[];campus.chat=r.chat||[];campus.chatKey='';
-        campusRenderChat();campusRenderHud();campusRender();campusSchedulePoll();paintRooms();toast(r.note);
+        campusRenderChat();campusRenderHud();campusRender();campusSchedulePoll();paintRooms();paintAct();toast(r.note);
       }catch(e){toast(e.message);}
     });
     $$('#cm-rooms [data-cm-del]').forEach(b=>b.onclick=async()=>{
@@ -831,18 +867,37 @@ async function campusManageModal(){
       try{const r=await api('/api/campus',{action:'chat_mute',userId:Number(b.dataset.cmMute),minutes:10});mod=r.moderation||mod;paintMod();toast(r.note);}catch(e){toast(e.message);}
     });
   };
-  paintRooms();paintMod();
+  const paintAct=()=>{
+    const cur=(campus.room&&campus.room.id)||0;
+    const box=$('#cm-act');if(!box)return;
+    if(!cur){box.innerHTML='<p class="manage-empty">請先開設班級並切換巡查，就會顯示該班級嘅活動分析。</p>';return;}
+    box.innerHTML='<p class="manage-empty">載入中…</p>';
+    api('/api/campus',{action:'room_activity',roomId:cur}).then(r=>{
+      const a=r.activity||{};const counts=a.counts||{};const prog=(a.progress&&a.progress.collab)||[];
+      const cLabel={enter:'到訪',talk:'傾偈',topic:'話題',chat:'聊天',collab:'共學'};
+      box.innerHTML=`<div class="mp-campus-act-stats">
+        <span>班級人數 <b>${a.memberCount||0}</b></span><span>在線 <b>${a.onlineCount||0}</b></span>
+        <span>合作任務 <b>${prog.length}/${(campus.collab||[]).length}</b></span></div>
+        <div class="mp-campus-act-counts">${Object.keys(cLabel).map(k=>`<span>${cLabel[k]} <b>${counts[k]||0}</b></span>`).join('')}</div>
+        <div class="mp-campus-act-members">${(a.students||[]).map(s=>`<span class="act-member${s.online?' online':''}">${esc(s.name)}${s.online?' ●':''}</span>`).join('')||'<p class="manage-empty">班級暫時未有成員。</p>'}</div>
+        <div class="mp-campus-mod-list">${(a.events||[]).length?(a.events||[]).map(e=>`<div class="mp-campus-mod-row act-event">
+          <div><b>${esc(e.name)} <span class="role-tag">${esc(e.kindLabel)}</span></b>
+          <small>${esc(e.sceneName)} · ${stamp(e.at)}</small></div></div>`).join(''):'<p class="manage-empty">暫時未有活動紀錄。</p>'}</div>`;
+    }).catch(e=>{box.innerHTML=`<p class="manage-empty">${esc(e.message)}</p>`;});
+  };
+  paintRooms();paintMod();paintAct();
   $('#cm-room-create').onclick=async()=>{
     const name=($('#cm-room-name').value||'').trim();if(!name)return toast('請輸入班級名稱。');
     const b=$('#cm-room-create');b.disabled=true;
     try{
       const r=await api('/api/campus',{action:'room_create',name});
       campus.rooms=r.rooms||[];campus.room=r.room||campus.room;
-      campusRenderHud();campusSchedulePoll();paintRooms();toast(r.note);$('#cm-room-name').value='';
+      campusRenderHud();campusSchedulePoll();paintRooms();paintAct();toast(r.note);$('#cm-room-name').value='';
     }catch(e){toast(e.message);}finally{b.disabled=false;}
   };
   $('#cm-mod-refresh').onclick=async()=>{
     try{const r=await api('/api/campus',{action:'chat_moderate'});mod=r.moderation||mod;paintMod();toast('已更新審核列表。');}catch(e){toast(e.message);}
   };
+  if($('#cm-act-refresh'))$('#cm-act-refresh').onclick=()=>paintAct();
   $('#cm-close').onclick=closeModal;
 }

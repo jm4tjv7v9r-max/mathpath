@@ -92,8 +92,8 @@
 .mp-campus-card.locked small{color:#5b506c}
 
 /* ── P4：班級房間與聊天審核 ── */
-.modal:has(.mp-campus-manage){width:min(920px,100%)}
-.mp-campus-manage .mp-campus-manage-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0;max-height:60vh;overflow-y:auto}
+.modal:has(.mp-campus-manage){width:min(1100px,100%)}
+.mp-campus-manage .mp-campus-manage-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:12px 0;max-height:62vh;overflow-y:auto}
 .mp-campus-manage .manage-pane{border:1px solid #d9d2e8;border-radius:10px;background:#faf8ff;padding:10px 12px;min-width:0}
 .mp-campus-manage .manage-pane h3{margin:0 0 8px;font-size:calc(15px * var(--fs,1));color:#241c38}
 .mp-campus-manage .manage-pane h3 small{font-weight:500;font-size:12px;color:#5b506c;margin-left:6px}
@@ -116,6 +116,23 @@
 .mp-campus-mod-row p{margin:3px 0 0;font-size:calc(13px * var(--fs,1));line-height:1.45;word-break:break-word}
 .mp-campus-mod-row .role-tag{display:inline-block;font-size:11px;line-height:16px;padding:0 5px;margin-right:4px;border-radius:3px;background:#e6e0ff;color:#35276c;vertical-align:1px}
 .mp-campus-mod-row .role-tag.teacher{background:#f6e4b5;color:#5a3c08}
+
+/* ── P5：班級共學任務與活動分析 ── */
+.mp-campus-collab-block{border:1px dashed #b9a9e6;border-radius:10px;background:#f3effb;padding:9px 11px;margin:8px 0}
+.mp-campus-collab-block h3{margin:0 0 6px;font-size:calc(14px * var(--fs,1));color:#241c38}
+.mp-campus-collab-block h3 span{color:#5b506c;font-size:12px;margin-left:6px}
+.mp-campus-collab-block .mp-campus-quest-list{margin:0}
+.mp-campus-quest-list.collab .mp-campus-quest{border-color:#c9b8ee}
+.mp-campus-quest-list.collab .mp-campus-quest.done{background:#efeaff;border-color:#4b3d8f}
+.mp-campus-act-stats{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.mp-campus-act-stats span,.mp-campus-act-counts span{font-size:12px;color:#5b506c;background:#fff;border:1px solid #d9d2e8;border-radius:999px;padding:2px 8px}
+.mp-campus-act-stats b,.mp-campus-act-counts b{color:#241c38}
+.mp-campus-act-counts{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+.mp-campus-act-members{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+.act-member{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid #d9d2e8;background:#fff;color:#241c38}
+.act-member.online{border-color:#2e8b57;background:#e9f7ef;color:#1d5c38}
+.mp-campus-mod-row.act-event .role-tag{background:#f6e4b5;color:#5a3c08}
+.mp-campus-mod-row.act-event b{font-weight:600}
 
 @media(max-width:960px){
   .mp-campus-manage .mp-campus-manage-grid{grid-template-columns:1fr}

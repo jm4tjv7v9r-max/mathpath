@@ -514,6 +514,7 @@ CAMPUS_TEACHER_ACTIONS = frozenset((
     'room_create', 'room_delete', 'room_switch', 'room_add_student',
     'room_add_class', 'room_remove_student',
     'chat_moderate', 'chat_delete', 'chat_mute', 'chat_unmute',
+    'room_activity',
 ))
 CAMPUS_CHAT_MIN_GAP = 1.5
 CAMPUS_CHAT_MAX_PER_MIN = 10
@@ -550,6 +551,30 @@ CAMPUS_TOPICS = {
     'weather': ('今日天氣', ('頭先落過陣雨，走廊有啲濕，行慢啲呀～',
                             '今日陽光好好，放學去校門外行下唔錯！')),
 }
+# ── P5：班級共學合作任務（同班 2 位或以上同一場所同時在線即觸發，伺服器判定）──
+CAMPUS_COLLAB = (
+    {'id': 'collab_gate', 'title': '班門集合', 'desc': '同班 2 位或以上一齊喺學校大門外',
+     'scene': 'gate', 'memory': 'mem_collab_gate'},
+    {'id': 'collab_lobby', 'title': '大堂匯合', 'desc': '同班 2 位或以上一齊喺一樓大堂',
+     'scene': 'lobby', 'memory': 'mem_collab_lobby'},
+    {'id': 'collab_class', 'title': '課室共學', 'desc': '同班 2 位或以上一齊喺本班課室',
+     'scene': 'class1', 'memory': 'mem_collab_class'},
+    {'id': 'collab_math', 'title': '數學教室', 'desc': '同班 2 位或以上一齊喺數學教室',
+     'scene': 'math', 'memory': 'mem_collab_math'},
+)
+CAMPUS_COLLAB_MEMORIES = (
+    {'id': 'mem_collab_gate', 'title': '班門集合', 'caption': '同一班喺校門齊腳，等埋一齊行入去。',
+     'scene': 'gate'},
+    {'id': 'mem_collab_lobby', 'title': '大堂匯合', 'caption': '大堂人齊，分組出發去唔同課室。',
+     'scene': 'lobby'},
+    {'id': 'mem_collab_class', 'title': '課室共學', 'caption': '同班坐埋一齊拆題，黑板寫滿算式。',
+     'scene': 'class1'},
+    {'id': 'mem_collab_math', 'title': '數學教室', 'caption': '數學教室一齊計數，唔識就互相指點。',
+     'scene': 'math'},
+)
+CAMPUS_ACTIVITY_KINDS = ('enter', 'talk', 'topic', 'chat', 'collab')
+CAMPUS_ACTIVITY_LABELS = {'enter': '到訪', 'talk': '傾偈', 'topic': '話題', 'chat': '聊天', 'collab': '共學'}
+CAMPUS_COLLAB_THRESHOLD = 2
 
 
 def campus_empty_progress():
@@ -678,6 +703,116 @@ def campus_progress_apply(state, event, key, npc_ids=()):
     new_mem = [m for m in sorted(mem_ids) if m not in st['memories']]
     st['memories'] = [m['id'] for m in CAMPUS_MEMORIES if m['id'] in mem_ids]
     return st, unlocked, new_mem
+
+
+def campus_room_empty():
+    return {'collab': [], 'memories': []}
+
+
+def campus_room_progress_apply(state, unlocked_ids):
+    """班級共學進度：把伺服器判定解鎖嘅合作任務寫入班級狀態，回傳 (state, 新任務, 新回憶卡)。"""
+    st = campus_room_empty()
+    if isinstance(state, dict):
+        for k in ('collab', 'memories'):
+            if isinstance(state.get(k), list):
+                st[k] = [x for x in state[k] if isinstance(x, str)][:40]
+    cdef = {c['id']: c for c in CAMPUS_COLLAB}
+    new_collab, new_mem = [], []
+    for cid in unlocked_ids:
+        if cid not in cdef or cid in st['collab']:
+            continue
+        st['collab'].append(cid)
+        new_collab.append(cid)
+    mem_ids = {cdef[c]['memory'] for c in st['collab'] if c in cdef}
+    for m in sorted(mem_ids):
+        if m not in st['memories']:
+            st['memories'].append(m)
+            new_mem.append(m)
+    st['collab'] = [c['id'] for c in CAMPUS_COLLAB if c['id'] in st['collab']]
+    st['memories'] = [m['id'] for m in CAMPUS_COLLAB_MEMORIES if m['id'] in st['memories']]
+    return st, new_collab, new_mem
+
+
+def campus_room_progress_of(db, rid):
+    row = db.execute('SELECT state FROM campus_room_progress WHERE room_id=?', (rid,)).fetchone()
+    raw = {}
+    if row:
+        try:
+            raw = json.loads(row['state'])
+        except (ValueError, TypeError):
+            raw = {}
+    return campus_room_progress_apply(raw, ())[0]
+
+
+def campus_save_room_progress(db, rid, state):
+    db.execute('''INSERT OR REPLACE INTO campus_room_progress(room_id, state, updated_at)
+                  VALUES(?,?,?)''',
+               (rid, json.dumps(state, ensure_ascii=False),
+                datetime.now(timezone.utc).isoformat()))
+
+
+def campus_log_activity(db, rid, uid, scene, kind, detail=''):
+    """記低有意義嘅校園動作；舊於 30 日嘅事件清走，避免表無限長大。"""
+    if rid:
+        db.execute('DELETE FROM campus_activities WHERE room_id=? AND at < ?',
+                   (rid, time.time() - 30 * 86400))
+    db.execute('INSERT INTO campus_activities(room_id, user_id, scene, kind, detail, at) '
+               'VALUES(?,?,?,?,?,?)', (rid, uid, scene, kind, detail, time.time()))
+
+
+def campus_collab_pending(db, rid, scene):
+    """同班 ≥2 位學生同一場所同時在線 → 回傳呢個場景可解鎖嘅合作任務 id。"""
+    if not rid:
+        return []
+    now = time.time()
+    db.execute('DELETE FROM campus_presence WHERE updated_at < ?', (now - 60,))
+    row = db.execute('''SELECT COUNT(DISTINCT p.user_id) AS n
+                        FROM campus_presence p
+                        JOIN users u ON u.id=p.user_id
+                        JOIN campus_room_members m ON m.user_id=p.user_id
+                        WHERE m.room_id=? AND p.scene=? AND u.role='student'
+                              AND p.updated_at >= ?''', (rid, scene, now - 60)).fetchone()
+    n = row['n'] if row and row['n'] else 0
+    return [c['id'] for c in CAMPUS_COLLAB if c['scene'] == scene and n >= CAMPUS_COLLAB_THRESHOLD]
+
+
+def campus_room_activity(db, rid):
+    """教師活動分析：班級人數、在線、合作解鎖、動作統計同最近事件（只用暱稱）。"""
+    now = time.time()
+    db.execute('DELETE FROM campus_presence WHERE updated_at < ?', (now - 60,))
+    members = db.execute('''SELECT m.user_id, u.username, u.role,
+                                   COALESCE(ch.name, '') AS char_name, u.name AS real_name
+                            FROM campus_room_members m JOIN users u ON u.id=m.user_id
+                            LEFT JOIN campus_characters ch ON ch.user_id=m.user_id
+                            WHERE m.room_id=? ORDER BY u.role, u.name''', (rid,)).fetchall()
+    online = db.execute('''SELECT p.user_id FROM campus_presence p
+                           JOIN campus_room_members m ON m.user_id=p.user_id
+                           WHERE m.room_id=? AND p.updated_at >= ?''', (rid, now - 60)).fetchall()
+    online_ids = {r['user_id'] for r in online}
+    counts = {}
+    for r in db.execute('''SELECT kind, COUNT(*) AS n FROM campus_activities
+                           WHERE room_id=? AND at >= ? GROUP BY kind''', (rid, now - 3600)).fetchall():
+        counts[r['kind']] = r['n']
+    events = db.execute('''SELECT a.user_id, a.scene, a.kind, a.detail, a.at,
+                                  u.name AS real_name, COALESCE(ch.name, '') AS char_name, u.role
+                           FROM campus_activities a JOIN users u ON u.id=a.user_id
+                           LEFT JOIN campus_characters ch ON ch.user_id=a.user_id
+                           WHERE a.room_id=? ORDER BY a.id DESC LIMIT 12''', (rid,)).fetchall()
+    return {
+        'memberCount': len(members),
+        'onlineCount': len(online_ids),
+        'students': [{'userId': m['user_id'], 'username': m['username'],
+                      'name': campus_display_name(m['role'], m['char_name'], m['user_id'], m['real_name']),
+                      'online': m['user_id'] in online_ids}
+                     for m in members],
+        'counts': counts,
+        'events': [{'userId': e['user_id'],
+                    'name': campus_display_name(e['role'], e['char_name'], e['user_id'], e['real_name']),
+                    'scene': e['scene'], 'sceneName': CAMPUS_SCENES.get(e['scene'], e['scene']),
+                    'kind': e['kind'], 'kindLabel': CAMPUS_ACTIVITY_LABELS.get(e['kind'], e['kind']),
+                    'detail': e['detail'], 'at': e['at']} for e in events],
+        'progress': campus_room_progress_of(db, rid),
+    }
 
 
 DEFAULT_CAMPUS_NPCS = [
@@ -6823,6 +6958,17 @@ class Application:
                 CREATE TABLE IF NOT EXISTS campus_mutes (
                     user_id INTEGER PRIMARY KEY REFERENCES users(id),
                     until REAL NOT NULL);
+                CREATE TABLE IF NOT EXISTS campus_activities (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    room_id INTEGER NOT NULL DEFAULT 0,
+                    user_id INTEGER NOT NULL REFERENCES users(id),
+                    scene TEXT NOT NULL,
+                    kind TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '',
+                    at REAL NOT NULL);
+                CREATE INDEX IF NOT EXISTS campus_activities_room ON campus_activities(room_id, id DESC);
+                CREATE TABLE IF NOT EXISTS campus_room_progress (
+                    room_id INTEGER PRIMARY KEY REFERENCES campus_rooms(id),
+                    state TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS competitions (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     title TEXT NOT NULL,
@@ -11952,6 +12098,9 @@ class Application:
                        'room': room_info(db, user['id']),
                        'progress': progress_of(db), 'quests': CAMPUS_QUESTS,
                        'memories': CAMPUS_MEMORIES,
+                       'collab': CAMPUS_COLLAB,
+                       'collabMemories': CAMPUS_COLLAB_MEMORIES,
+                       'roomProgress': campus_room_progress_of(db, rid),
                        'topics': {k: v[0] for k, v in CAMPUS_TOPICS.items()},
                        'online': online_of(db, rid), 'chat': chat_of(db, scene, rid)}
                 if is_teacher:
@@ -12019,12 +12168,22 @@ class Application:
             else:
                 key = campus_text(body.get('key'), '角色編號', 40)
             with self.db() as db:
-                npc_ids = {n['id'] for n in load_npcs(db)}
+                npcs = load_npcs(db)
+                npc_ids = {n['id'] for n in npcs}
                 if event in ('dialogue', 'topic') and key not in npc_ids:
                     fail(400, '找不到此角色。')
+                rid = room_of(db, user['id'])
+                npcs_by_id = {n['id']: n for n in npcs}
+                if event == 'scene':
+                    campus_log_activity(db, rid, user['id'], key, 'enter')
+                if event == 'dialogue':
+                    npc = npcs_by_id.get(key)
+                    if npc:
+                        campus_log_activity(db, rid, user['id'], npc['scene'], 'talk', key)
                 state, unlocked, new_mem = campus_progress_apply(
                     progress_of(db), event, key, npc_ids)
                 save_progress(db, state)
+                campus_room_progress_apply(campus_room_progress_of(db, rid), ())
             return {'ok': True, 'progress': state,
                     'newQuests': unlocked, 'newMemories': new_mem}, headers
         if action == 'topic':
@@ -12035,6 +12194,8 @@ class Application:
                 npc = next((n for n in npcs if n['id'] == npc_id), None)
                 if not npc:
                     fail(400, '找不到此角色。')
+                rid = room_of(db, user['id'])
+                campus_log_activity(db, rid, user['id'], npc['scene'], 'topic', topic)
                 state, unlocked, new_mem = campus_progress_apply(
                     progress_of(db), 'topic', npc_id, {n['id'] for n in npcs})
                 save_progress(db, state)
@@ -12059,14 +12220,26 @@ class Application:
             now = time.time()
             with self.db() as db:
                 rid = room_of(db, user['id'])
+                was_present = db.execute('SELECT 1 FROM campus_presence WHERE user_id=?',
+                                         (user['id'],)).fetchone() is not None
                 db.execute('''INSERT OR REPLACE INTO campus_presence
                               (user_id, scene, x, y, face, walking, updated_at) VALUES(?,?,?,?,?,?,?)''',
                            (user['id'], scene, x, y, face, walking, now))
+                # 有意義動作記錄：首次進入場景（enter）、喺同班同場所先解鎖合作任務。
+                if not was_present:
+                    campus_log_activity(db, rid, user['id'], scene, 'enter')
+                rstate = campus_room_empty() if not rid else campus_room_progress_of(db, rid)
                 res = {'ok': True, 'online': online_of(db, rid)}
                 if action == 'sync':
                     # 位置、在線名單、聊天同 NPC 名冊一次來回帶返，減少輪詢連線數。
+                    pending = campus_collab_pending(db, rid, scene)
+                    rstate, new_collab, new_mem = campus_room_progress_apply(rstate, pending)
+                    if rid:
+                        campus_save_room_progress(db, rid, rstate)
                     res.update({'chat': chat_of(db, scene, rid), 'npcs': load_npcs(db),
-                                'room': room_info(db, user['id']), 'at': now})
+                                'room': room_info(db, user['id']), 'at': now,
+                                'roomProgress': rstate,
+                                'newCollab': new_collab, 'newMemories': new_mem})
                     if is_teacher:
                         res['rooms'] = rooms_of(db)
             return res, headers
@@ -12100,6 +12273,7 @@ class Application:
                         fail(429, '唔好重複發送同一句訊息。')
                 db.execute('INSERT INTO campus_chat(user_id, scene, message, at, room) VALUES(?,?,?,?,?)',
                            (user['id'], scene, msg, now, rid))
+                campus_log_activity(db, rid, user['id'], scene, 'chat')
                 chat = chat_of(db, scene, rid)
             return {'ok': True, 'chat': chat}, headers
         if action == 'chat_clear':
@@ -12134,6 +12308,8 @@ class Application:
                 owned_room(db, rid)
                 db.execute('DELETE FROM campus_room_members WHERE room_id=?', (rid,))
                 db.execute('DELETE FROM campus_chat WHERE room=?', (rid,))
+                db.execute('DELETE FROM campus_activities WHERE room_id=?', (rid,))
+                db.execute('DELETE FROM campus_room_progress WHERE room_id=?', (rid,))
                 db.execute('DELETE FROM campus_rooms WHERE id=?', (rid,))
                 return {'ok': True, 'rooms': rooms_of(db), 'room': room_info(db, user['id']),
                         'note': '已解散班級房間。'}, headers
@@ -12213,6 +12389,12 @@ class Application:
                     note = ''
                 res = moderation_of(db)
             return {'ok': True, 'moderation': res, 'note': note}, headers
+        if action == 'room_activity':
+            rid = number(body.get('roomId'), '班級編號', 1, 2 ** 63 - 1, True)
+            with self.db() as db:
+                owned_room(db, rid)
+                res = campus_room_activity(db, rid)
+            return {'ok': True, 'activity': res}, headers
         fail(400, '不支援的校園操作。')
 
     def _dispatch_state(self, method, path, body, user, headers):
