@@ -1,4 +1,4 @@
-/* ── 校園冒險：90 年代 16-bit RPG 像素校園（P3：師生共玩、分層權限）── */
+/* ── 校園冒險：90 年代 16-bit RPG 像素校園（P4：班級私隱分組與教師審核）── */
 'use strict';
 const CAMPUS_TILE = 32, CAMPUS_COLS = 20, CAMPUS_ROWS = 12;
 const CAMPUS_W = CAMPUS_COLS * CAMPUS_TILE, CAMPUS_H = CAMPUS_ROWS * CAMPUS_TILE;
@@ -104,7 +104,7 @@ async function campusPage(){
         <button type="button" id="campus-quests">任務日誌 <span id="campus-quest-count">0/8</span></button>
         <button type="button" id="campus-album">回憶相簿 <span id="campus-memory-count">0/8</span></button>
         <button type="button" id="campus-set-char">設定我的角色</button>
-        ${isTeacher?'<button type="button" id="campus-set-npc">設定 NPC 角色</button>':''}
+        ${isTeacher?'<button type="button" id="campus-set-npc">設定 NPC 角色</button><button type="button" id="campus-manage">班級與審核</button>':''}
         <button type="button" id="campus-leave">離開校園</button>
       </div>
     </div>
@@ -112,7 +112,7 @@ async function campusPage(){
       <div>
         <div class="mp-campus-stage" id="campus-stage">
           <canvas class="mp-campus-canvas" id="campus-canvas" width="640" height="384" aria-label="像素校園場景"></canvas>
-          <div class="mp-campus-hud"><span id="campus-clock">08:00</span><span id="campus-who">—</span><span id="campus-online">線上 1 人</span></div>
+          <div class="mp-campus-hud"><span id="campus-clock">08:00</span><span id="campus-who">—</span><span id="campus-room">班級：未分班</span><span id="campus-online">線上 1 人</span></div>
           <div class="mp-campus-scene-tag" id="campus-scene-name">學校大門外</div>
           <div class="mp-campus-hint" id="campus-hint">WASD／方向鍵走動，或點地面行過去；靠近人物按 E 傾偈</div>
           <div class="mp-campus-dpad" aria-label="觸控方向鍵">
@@ -130,7 +130,7 @@ async function campusPage(){
         </div>
       </div>
       <aside class="mp-campus-chat">
-        <div class="mp-campus-chat-head"><div><strong id="campus-chat-title">大門聊天室</strong><small>只限同一場所的師生可見，訊息會留存</small></div>
+        <div class="mp-campus-chat-head"><div><strong id="campus-chat-title">大門聊天室</strong><small>只限同班級、同一場所嘅師生可見，訊息會留存</small></div>
           <div class="chat-head-btns"><span class="online-pill" id="campus-chat-pill">1 人</span>${isTeacher?'<button type="button" class="chat-clear-btn" id="campus-chat-clear" title="清除本場所聊天">清除</button>':''}</div></div>
         <div class="mp-campus-chat-list" id="campus-chat-list"></div>
         <form class="mp-campus-chat-form" id="campus-chat-form"><input id="campus-chat-input" maxlength="120" placeholder="打入訊息…" autocomplete="off"><button type="submit">發送</button></form>
@@ -144,10 +144,12 @@ async function campusPage(){
       npcs:data.npcs||[], character:data.character||{}, online:data.online||[], chat:[],
       assets:data.assets||{}, progress:data.progress||{}, quests:data.quests||[],
       memories:data.memories||[], topics:data.topics||{}, isTeacher:isTeacher||!!data.canManage,
+      room:data.room||{id:0,name:'未分班'}, rooms:data.rooms||[], myClasses:data.myClasses||[],
       minutes:8*60, dlg:null, lastSent:0,
       moved:false, lastMoveAt:0, walking:false, left:false, actorPos:{}};
     const cssLink=document.querySelector('link[data-campus-css]');
     if(cssLink)cssLink.href=campusAsset('campus.css');
+    $('#campus-room').textContent='班級：'+(campus.room.name||'未分班');
     campusEnsureAssets('gate');
     [['hero','campus-hero-sheet.png'],['npc','campus-npc-sheet.png'],
      ['heroWalk','campus-hero-walk.png'],['npcWalk','campus-npc-walk.png']].forEach(([k,file])=>{
@@ -171,6 +173,7 @@ function campusBind(){
   campusRenderProgress();
   $('#campus-set-char').onclick=campusCharacterModal;
   if($('#campus-set-npc'))$('#campus-set-npc').onclick=campusNpcModal;
+  if($('#campus-manage'))$('#campus-manage').onclick=campusManageModal;
   $('#campus-leave').onclick=()=>campusDestroy().then(()=>navigate('home'));
   const canvas=$('#campus-canvas');
   canvas.addEventListener('pointerdown',e=>{
@@ -291,6 +294,8 @@ async function campusPoll(){
     campus.online=data.online||[];
     if(Array.isArray(data.npcs))campus.npcs=data.npcs;
     campus.chat=data.chat||[];
+    if(data.room)campus.room=data.room;
+    if(Array.isArray(data.rooms))campus.rooms=data.rooms;
     campusRenderProgress();campusRenderChat();campusRenderHud();campusRender();
   }catch(_){}
   campusSchedulePoll();
@@ -430,10 +435,12 @@ function campusRenderHud(){
   const sceneName=CAMPUS_SCENE_DEFS[campus.scene].name;
   const here=(campus.online||[]).filter(o=>o.scene===campus.scene).length;
   const near=campusNearby();
-  const key=[String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'),sceneName,here,near&&near.name].join('|');
+  const roomName=(campus.room&&campus.room.name)||'未分班';
+  const key=[String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'),sceneName,roomName,here,near&&near.name].join('|');
   if(key===campus.hudKey)return;
   campus.hudKey=key;
   $('#campus-clock').textContent=key.split('|')[0];
+  $('#campus-room').textContent='班級：'+roomName;
   $('#campus-scene-name').textContent=sceneName;
   $('#campus-online').textContent='本場所 '+here+' 人';
   $('#campus-chat-title').textContent=sceneName+'聊天室';
@@ -729,4 +736,113 @@ function campusNpcEditModal(npc){
       campus.npcs=r.npcs;campusRender();campusNpcModal();toast(r.note);
     }catch(e){b.disabled=false;toast(e.message);}
   };
+}
+
+/* ── P4：班級房間與聊天審核（只限教師） ── */
+async function campusManageModal(){
+  if(!campus||!campus.isTeacher)return;
+  let mod={items:[],mutes:[]};
+  try{const r=await api('/api/campus',{action:'chat_moderate'});mod=r.moderation||mod;}catch(e){toast(e.message);}
+  const roomName=r=>(r&&r.name)||'未分班';
+  const stamp=at=>{const d=new Date((at||0)*1000);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
+  modal(`<div class="mp-campus-editor mp-campus-manage" id="campus-manage-editor">
+    <p class="eyebrow">CLASSROOM & MODERATION</p><h2>班級與聊天審核</h2>
+    <p class="modal-intro">學生只會見到同班級嘅師生同聊天。開班／由已有班級匯入後，可切換巡查、審核訊息或禁言。</p>
+    <div class="mp-campus-manage-grid">
+      <section class="manage-pane"><h3>班級房間 <small>目前：${esc(roomName(campus.room))}</small></h3>
+        <div class="manage-form"><input id="cm-room-name" maxlength="24" placeholder="新班級名稱，例如 中三A"><button type="button" class="primary" id="cm-room-create">開設班級</button></div>
+        <div class="mp-campus-room-list" id="cm-rooms"></div>
+        <div id="cm-room-tools"></div>
+      </section>
+      <section class="manage-pane"><h3>聊天審核 <small>全部班級最近 80 則</small></h3>
+        <div class="manage-form"><button type="button" id="cm-mod-refresh">重新整理</button></div>
+        <div id="cm-mutes"></div>
+        <div class="mp-campus-mod-list" id="cm-mod"></div>
+      </section>
+    </div>
+    <div class="modal-actions"><button type="button" class="secondary" id="cm-close">關閉</button></div>
+  </div>`);
+  const paintRooms=()=>{
+    const cur=(campus.room&&campus.room.id)||0,rooms=campus.rooms||[];
+    $('#cm-rooms').innerHTML=rooms.length?rooms.map(r=>`<div class="mp-campus-room-row${r.id===cur?' active':''}">
+      <div><strong>${esc(r.name)}</strong><small>${Math.max(0,r.studentCount-1)} 位學生${r.id===cur?' · 目前巡查':''}</small></div>
+      <div class="btns"><button type="button" data-cm-switch="${r.id}">巡查</button><button type="button" data-cm-del="${r.id}">解散</button></div>
+    </div>`).join(''):'<p class="manage-empty">未開設班級；未分班學生只會見到其他未分班師生。</p>';
+    $$('#cm-rooms [data-cm-switch]').forEach(b=>b.onclick=async()=>{
+      try{
+        const r=await api('/api/campus',{action:'room_switch',roomId:Number(b.dataset.cmSwitch)});
+        campus.rooms=r.rooms||[];campus.room=r.room||campus.room;
+        campus.online=r.online||[];campus.chat=r.chat||[];campus.chatKey='';
+        campusRenderChat();campusRenderHud();campusRender();campusSchedulePoll();paintRooms();toast(r.note);
+      }catch(e){toast(e.message);}
+    });
+    $$('#cm-rooms [data-cm-del]').forEach(b=>b.onclick=async()=>{
+      const id=Number(b.dataset.cmDel),room=rooms.find(x=>x.id===id);
+      if(!await askConfirm(`解散班級「${room?room.name:''}」？該班級聊天亦會一併清除。`))return;
+      try{
+        const r=await api('/api/campus',{action:'room_delete',roomId:id});
+        campus.rooms=r.rooms||[];campus.room=r.room||campus.room;campusSchedulePoll();paintRooms();toast(r.note);
+      }catch(e){toast(e.message);}
+    });
+    const curRoom=rooms.find(r=>r.id===cur),cls=campus.myClasses||[];
+    $('#cm-room-tools').innerHTML=curRoom?`<div class="manage-tools">
+      <div class="manage-form"><input id="cm-username" maxlength="40" placeholder="加入學生帳號（username）"><button type="button" id="cm-add-user">加入</button></div>
+      ${cls.length?`<div class="manage-form"><select id="cm-class">${cls.map(c=>`<option value="${c.id}">${esc(c.name)}（${c.students.length} 人）</option>`).join('')}</select><button type="button" id="cm-import-class">由班級匯入</button></div>`:''}
+      <div class="mp-campus-member-list">${(curRoom.members||[]).length?(curRoom.members||[]).map(m=>`<div class="mp-campus-member-row"><span>${esc(m.name)} <small>@${esc(m.username)}</small></span><button type="button" data-cm-remove="${m.user_id}">移出</button></div>`).join(''):'<p class="manage-empty">呢個班級仲未加學生。</p>'}</div>
+    </div>`:'';
+    if(!curRoom)return;
+    $('#cm-add-user').onclick=async()=>{
+      const username=($('#cm-username').value||'').trim();if(!username)return toast('請輸入學生帳號。');
+      try{
+        const r=await api('/api/campus',{action:'room_add_student',roomId:cur,username});
+        campus.rooms=r.rooms||[];campusSchedulePoll();paintRooms();toast(r.note);
+      }catch(e){toast(e.message);}
+    };
+    if($('#cm-import-class'))$('#cm-import-class').onclick=async()=>{
+      try{
+        const r=await api('/api/campus',{action:'room_add_class',roomId:cur,classId:Number($('#cm-class').value)});
+        campus.rooms=r.rooms||[];campusSchedulePoll();paintRooms();toast(r.note);
+      }catch(e){toast(e.message);}
+    };
+    $$('#cm-room-tools [data-cm-remove]').forEach(b=>b.onclick=async()=>{
+      const uid=Number(b.dataset.cmRemove);
+      const m=(curRoom.members||[]).find(x=>x.user_id===uid);
+      if(!await askConfirm(`將「${m?m.name:''}」移出班級？`))return;
+      try{
+        const r=await api('/api/campus',{action:'room_remove_student',roomId:cur,userId:uid});
+        campus.rooms=r.rooms||[];campusSchedulePoll();paintRooms();toast(r.note);
+      }catch(e){toast(e.message);}
+    });
+  };
+  const paintMod=()=>{
+    $('#cm-mutes').innerHTML=(mod.mutes||[]).length?`<div class="manage-mutes">禁言中：${mod.mutes.map(m=>`<span class="mute-chip">${esc(m.name)}（約 ${m.minutes} 分）<button type="button" data-cm-unmute="${m.userId}">解除</button></span>`).join('')}</div>`:'';
+    $$('#cm-mutes [data-cm-unmute]').forEach(b=>b.onclick=async()=>{
+      try{const r=await api('/api/campus',{action:'chat_unmute',userId:Number(b.dataset.cmUnmute)});mod=r.moderation||mod;paintMod();toast(r.note);}catch(e){toast(e.message);}
+    });
+    $('#cm-mod').innerHTML=(mod.items||[]).length?mod.items.map(m=>`<div class="mp-campus-mod-row">
+      <div><b><span class="role-tag${m.teacher?' teacher':''}">${m.teacher?'師':'學'}</span>${esc(m.name)}</b>
+      <small>${esc(m.sceneName)} · ${esc(m.roomName)} · ${stamp(m.at)}</small><p>${esc(m.message)}</p></div>
+      <div class="btns"><button type="button" data-cm-delmsg="${m.id}">刪除</button>${m.teacher?'':`<button type="button" data-cm-mute="${m.userId}">禁言10分</button>`}</div>
+    </div>`).join(''):'<p class="manage-empty">暫時冇聊天訊息。</p>';
+    $$('#cm-mod [data-cm-delmsg]').forEach(b=>b.onclick=async()=>{
+      try{const r=await api('/api/campus',{action:'chat_delete',id:Number(b.dataset.cmDelmsg)});mod=r.moderation||mod;paintMod();toast(r.note);}catch(e){toast(e.message);}
+    });
+    $$('#cm-mod [data-cm-mute]').forEach(b=>b.onclick=async()=>{
+      try{const r=await api('/api/campus',{action:'chat_mute',userId:Number(b.dataset.cmMute),minutes:10});mod=r.moderation||mod;paintMod();toast(r.note);}catch(e){toast(e.message);}
+    });
+  };
+  paintRooms();paintMod();
+  $('#cm-room-create').onclick=async()=>{
+    const name=($('#cm-room-name').value||'').trim();if(!name)return toast('請輸入班級名稱。');
+    const b=$('#cm-room-create');b.disabled=true;
+    try{
+      const r=await api('/api/campus',{action:'room_create',name});
+      campus.rooms=r.rooms||[];campus.room=r.room||campus.room;
+      campusRenderHud();campusSchedulePoll();paintRooms();toast(r.note);$('#cm-room-name').value='';
+    }catch(e){toast(e.message);}finally{b.disabled=false;}
+  };
+  $('#cm-mod-refresh').onclick=async()=>{
+    try{const r=await api('/api/campus',{action:'chat_moderate'});mod=r.moderation||mod;paintMod();toast('已更新審核列表。');}catch(e){toast(e.message);}
+  };
+  $('#cm-close').onclick=closeModal;
 }

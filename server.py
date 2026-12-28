@@ -509,7 +509,12 @@ CAMPUS_CHAT_BLOCK = (
     'http://', 'https://', 'www.',
 )
 CAMPUS_CHAT_PATTERNS = (re.compile(r'\d{8,}'), re.compile(r'\d{3,4}[\s-]?\d{3,4}[\s-]?\d{3,4}'))
-CAMPUS_TEACHER_ACTIONS = frozenset(('add_npc', 'update_npc', 'delete_npc', 'reset_npcs', 'chat_clear'))
+CAMPUS_TEACHER_ACTIONS = frozenset((
+    'add_npc', 'update_npc', 'delete_npc', 'reset_npcs', 'chat_clear',
+    'room_create', 'room_delete', 'room_switch', 'room_add_student',
+    'room_add_class', 'room_remove_student',
+    'chat_moderate', 'chat_delete', 'chat_mute', 'chat_unmute',
+))
 CAMPUS_CHAT_MIN_GAP = 1.5
 CAMPUS_CHAT_MAX_PER_MIN = 10
 # ── P2：小任務、話題卡、回憶卡（進度由伺服器判定，前端只上報事件）──
@@ -6800,11 +6805,24 @@ class Application:
                 CREATE TABLE IF NOT EXISTS campus_chat (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     user_id INTEGER NOT NULL REFERENCES users(id),
-                    scene TEXT NOT NULL, message TEXT NOT NULL, at REAL NOT NULL);
+                    scene TEXT NOT NULL, message TEXT NOT NULL, at REAL NOT NULL,
+                    room INTEGER NOT NULL DEFAULT 0);
                 CREATE INDEX IF NOT EXISTS campus_chat_scene ON campus_chat(scene, id);
+                CREATE INDEX IF NOT EXISTS campus_chat_room ON campus_chat(room, scene, id);
                 CREATE TABLE IF NOT EXISTS campus_progress (
                     user_id INTEGER PRIMARY KEY REFERENCES users(id),
                     state TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS campus_rooms (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    teacher_id INTEGER NOT NULL REFERENCES users(id),
+                    name TEXT NOT NULL, created_at TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS campus_room_members (
+                    user_id INTEGER PRIMARY KEY REFERENCES users(id),
+                    room_id INTEGER NOT NULL REFERENCES campus_rooms(id));
+                CREATE INDEX IF NOT EXISTS campus_room_members_room ON campus_room_members(room_id);
+                CREATE TABLE IF NOT EXISTS campus_mutes (
+                    user_id INTEGER PRIMARY KEY REFERENCES users(id),
+                    until REAL NOT NULL);
                 CREATE TABLE IF NOT EXISTS competitions (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     title TEXT NOT NULL,
@@ -7089,6 +7107,9 @@ class Application:
             pcols = {r['name'] for r in db.execute('PRAGMA table_info(campus_presence)').fetchall()}
             if pcols and 'walking' not in pcols:
                 db.execute('ALTER TABLE campus_presence ADD COLUMN walking INTEGER NOT NULL DEFAULT 0')
+            ccols = {r['name'] for r in db.execute('PRAGMA table_info(campus_chat)').fetchall()}
+            if ccols and 'room' not in ccols:
+                db.execute('ALTER TABLE campus_chat ADD COLUMN room INTEGER NOT NULL DEFAULT 0')
             load_topic_tree(db)
         os.chmod(self.db_path, 0o600)
         self.reload_ai()
@@ -11821,7 +11842,74 @@ class Application:
                        (user['id'], json.dumps(state, ensure_ascii=False),
                         datetime.now(timezone.utc).isoformat()))
 
-        def online_of(db):
+        def room_of(db, uid):
+            row = db.execute('SELECT room_id FROM campus_room_members WHERE user_id=?', (uid,)).fetchone()
+            return int(row['room_id']) if row else 0
+
+        def room_info(db, uid):
+            rid = room_of(db, uid)
+            if not rid:
+                return {'id': 0, 'name': '未分班'}
+            row = db.execute('SELECT id, name FROM campus_rooms WHERE id=?', (rid,)).fetchone()
+            return {'id': rid, 'name': row['name']} if row else {'id': 0, 'name': '未分班'}
+
+        def rooms_of(db):
+            rows = db.execute('''SELECT r.id, r.name, r.teacher_id,
+                                   (SELECT count(*) FROM campus_room_members m WHERE m.room_id=r.id) AS n
+                                FROM campus_rooms r ORDER BY r.id''').fetchall()
+            out = []
+            for r in rows:
+                members = db.execute('''SELECT m.user_id, u.username,
+                                               COALESCE(ch.name, u.name) AS name
+                                        FROM campus_room_members m JOIN users u ON u.id=m.user_id
+                                        LEFT JOIN campus_characters ch ON ch.user_id=m.user_id
+                                        WHERE m.room_id=? AND u.role='student'
+                                        ORDER BY u.name, u.id''', (r['id'],)).fetchall()
+                out.append({'id': r['id'], 'name': r['name'], 'teacherId': r['teacher_id'],
+                            'studentCount': r['n'], 'members': [dict(m) for m in members]})
+            return out
+
+        def my_classes_of(db):
+            try:
+                rows = db.execute('SELECT id, name FROM classes WHERE teacher_id=? ORDER BY name, id',
+                                  (user['id'],)).fetchall()
+            except sqlite3.Error:
+                return []
+            out = []
+            for r in rows:
+                students = db.execute('''SELECT u.id, u.username, u.name FROM class_students cs
+                                         JOIN users u ON u.id=cs.user_id WHERE cs.class_id=?
+                                         ORDER BY u.name, u.id''', (r['id'],)).fetchall()
+                out.append({'id': r['id'], 'name': r['name'], 'students': [dict(s) for s in students]})
+            return out
+
+        def moderation_of(db):
+            now = time.time()
+            db.execute('DELETE FROM campus_mutes WHERE until < ?', (now,))
+            rows = db.execute('''SELECT c.id, c.user_id, c.scene, c.message, c.at, c.room,
+                                        u.name, u.role, COALESCE(ch.name, '') AS char_name,
+                                        COALESCE(r.name, '未分班') AS room_name
+                                 FROM campus_chat c JOIN users u ON u.id = c.user_id
+                                 LEFT JOIN campus_characters ch ON ch.user_id = c.user_id
+                                 LEFT JOIN campus_rooms r ON r.id = c.room
+                                 ORDER BY c.id DESC LIMIT 80''').fetchall()
+            items = [{'id': r['id'], 'userId': r['user_id'], 'scene': r['scene'],
+                      'sceneName': CAMPUS_SCENES.get(r['scene'], r['scene']),
+                      'name': campus_display_name(r['role'], r['char_name'], r['user_id'], r['name']),
+                      'teacher': r['role'] == 'teacher', 'message': r['message'],
+                      'at': r['at'], 'room': r['room'], 'roomName': r['room_name']}
+                     for r in rows]
+            mutes = db.execute('''SELECT m.user_id, m.until, u.name, COALESCE(ch.name, '') AS char_name
+                                  FROM campus_mutes m JOIN users u ON u.id=m.user_id
+                                  LEFT JOIN campus_characters ch ON ch.user_id=m.user_id
+                                  ORDER BY m.until''').fetchall()
+            return {'items': items,
+                    'mutes': [{'userId': m['user_id'],
+                               'name': campus_display_name('student', m['char_name'], m['user_id'], m['name']),
+                               'minutes': max(1, int((m['until'] - now + 59) // 60))}
+                              for m in mutes]}
+
+        def online_of(db, rid=0):
             now = time.time()
             db.execute('DELETE FROM campus_presence WHERE updated_at < ?', (now - 60,))
             rows = db.execute('''SELECT p.user_id, p.scene, p.x, p.y, p.face, p.walking,
@@ -11830,7 +11918,9 @@ class Application:
                                         COALESCE(c.sprite, 0) AS sprite
                                  FROM campus_presence p JOIN users u ON u.id = p.user_id
                                  LEFT JOIN campus_characters c ON c.user_id = p.user_id
-                                 ORDER BY p.updated_at DESC''').fetchall()
+                                 LEFT JOIN campus_room_members m ON m.user_id = p.user_id
+                                 WHERE COALESCE(m.room_id, 0)=?
+                                 ORDER BY p.updated_at DESC''', (rid,)).fetchall()
             return [{'userId': r['user_id'],
                      'name': campus_display_name(r['role'], r['char_name'], r['user_id'], r['name']),
                      'teacher': r['role'] == 'teacher', 'scene': r['scene'],
@@ -11838,29 +11928,36 @@ class Application:
                      'walking': bool(r['walking']),
                      'sprite': r['sprite']} for r in rows]
 
-        def chat_of(db, sc):
+        def chat_of(db, sc, rid=0):
             if not sc:
                 return []
-            rows = db.execute('''SELECT c.id, c.user_id, c.message, c.at, u.name, u.role,
+            rows = db.execute('''SELECT c.id, c.user_id, c.message, c.at, c.room, u.name, u.role,
                                         COALESCE(ch.name, '') AS char_name
                                  FROM campus_chat c JOIN users u ON u.id = c.user_id
                                  LEFT JOIN campus_characters ch ON ch.user_id = c.user_id
-                                 WHERE c.scene=? ORDER BY c.id DESC LIMIT 40''', (sc,)).fetchall()
+                                 WHERE c.scene=? AND c.room=? ORDER BY c.id DESC LIMIT 40''',
+                              (sc, rid)).fetchall()
             return [{'id': r['id'], 'userId': r['user_id'],
                      'name': campus_display_name(r['role'], r['char_name'], r['user_id'], r['name']),
-                     'teacher': r['role'] == 'teacher',
+                     'teacher': r['role'] == 'teacher', 'room': r['room'],
                      'message': r['message'], 'at': r['at']} for r in reversed(rows)]
 
         if method == 'GET':
             assets = {f: Handler.asset_version(f, self.static_dir)
                       for f in ('campus.css',) + CAMPUS_STATIC_FILES}
             with self.db() as db:
-                return {'beta': 'open', 'canManage': is_teacher, 'scenes': CAMPUS_SCENES,
-                        'assets': assets, 'npcs': load_npcs(db), 'character': character_of(db),
-                        'progress': progress_of(db), 'quests': CAMPUS_QUESTS,
-                        'memories': CAMPUS_MEMORIES,
-                        'topics': {k: v[0] for k, v in CAMPUS_TOPICS.items()},
-                        'online': online_of(db), 'chat': chat_of(db, scene)}, headers
+                rid = room_of(db, user['id'])
+                res = {'beta': 'open', 'canManage': is_teacher, 'scenes': CAMPUS_SCENES,
+                       'assets': assets, 'npcs': load_npcs(db), 'character': character_of(db),
+                       'room': room_info(db, user['id']),
+                       'progress': progress_of(db), 'quests': CAMPUS_QUESTS,
+                       'memories': CAMPUS_MEMORIES,
+                       'topics': {k: v[0] for k, v in CAMPUS_TOPICS.items()},
+                       'online': online_of(db, rid), 'chat': chat_of(db, scene, rid)}
+                if is_teacher:
+                    res['rooms'] = rooms_of(db)
+                    res['myClasses'] = my_classes_of(db)
+                return res, headers
         if method != 'POST':
             fail(404, '找不到此 API 或不支援此操作。')
         body = body if isinstance(body, dict) else {}
@@ -11961,18 +12058,22 @@ class Application:
             walking = 1 if body.get('walking') else 0
             now = time.time()
             with self.db() as db:
+                rid = room_of(db, user['id'])
                 db.execute('''INSERT OR REPLACE INTO campus_presence
                               (user_id, scene, x, y, face, walking, updated_at) VALUES(?,?,?,?,?,?,?)''',
                            (user['id'], scene, x, y, face, walking, now))
-                res = {'ok': True, 'online': online_of(db)}
+                res = {'ok': True, 'online': online_of(db, rid)}
                 if action == 'sync':
                     # 位置、在線名單、聊天同 NPC 名冊一次來回帶返，減少輪詢連線數。
-                    res.update({'chat': chat_of(db, scene), 'npcs': load_npcs(db), 'at': now})
+                    res.update({'chat': chat_of(db, scene, rid), 'npcs': load_npcs(db),
+                                'room': room_info(db, user['id']), 'at': now})
+                    if is_teacher:
+                        res['rooms'] = rooms_of(db)
             return res, headers
         if action == 'leave':
             with self.db() as db:
                 db.execute('DELETE FROM campus_presence WHERE user_id=?', (user['id'],))
-                online = online_of(db)
+                online = online_of(db, room_of(db, user['id']))
             return {'ok': True, 'online': online}, headers
         if action == 'chat':
             scene = campus_choice(body.get('scene'), CAMPUS_SCENES, '所在場所')
@@ -11980,26 +12081,138 @@ class Application:
             campus_moderate(msg)
             now = time.time()
             with self.db() as db:
+                mute = db.execute('SELECT until FROM campus_mutes WHERE user_id=?',
+                                  (user['id'],)).fetchone()
+                if mute and mute['until'] > now:
+                    mins = max(1, int((mute['until'] - now + 59) // 60))
+                    fail(429, f'你暫時被禁言，約 {mins} 分鐘後可以再發言。')
                 recent = db.execute('''SELECT at, message FROM campus_chat
                                        WHERE user_id=? ORDER BY id DESC LIMIT ?''',
                                     (user['id'], CAMPUS_CHAT_MAX_PER_MIN)).fetchall()
                 if recent and now - recent[0]['at'] < CAMPUS_CHAT_MIN_GAP:
                     fail(429, '訊息太快了，請稍等一下再發送。')
+                rid = room_of(db, user['id'])
                 if not is_teacher:
                     burst = [r for r in recent if now - r['at'] < 60]
                     if len(burst) >= CAMPUS_CHAT_MAX_PER_MIN:
                         fail(429, '短時間內發太多訊息，請稍等一下。')
                     if burst and burst[0]['message'] == msg:
                         fail(429, '唔好重複發送同一句訊息。')
-                db.execute('INSERT INTO campus_chat(user_id, scene, message, at) VALUES(?,?,?,?)',
-                           (user['id'], scene, msg, now))
-                chat = chat_of(db, scene)
+                db.execute('INSERT INTO campus_chat(user_id, scene, message, at, room) VALUES(?,?,?,?,?)',
+                           (user['id'], scene, msg, now, rid))
+                chat = chat_of(db, scene, rid)
             return {'ok': True, 'chat': chat}, headers
         if action == 'chat_clear':
             scene = campus_choice(body.get('scene'), CAMPUS_SCENES, '所在場所')
             with self.db() as db:
-                db.execute('DELETE FROM campus_chat WHERE scene=?', (scene,))
-            return {'ok': True, 'chat': [], 'note': '已清除本場所聊天訊息。'}, headers
+                rid = room_of(db, user['id'])
+                db.execute('DELETE FROM campus_chat WHERE scene=? AND room=?', (scene, rid))
+            return {'ok': True, 'chat': [], 'note': '已清除本班級在此場所嘅聊天訊息。'}, headers
+        # ── P4：班級房間與教師審核 ──
+        def owned_room(db, rid):
+            row = db.execute('SELECT * FROM campus_rooms WHERE id=?', (rid,)).fetchone()
+            if not row:
+                fail(400, '找不到此班級房間。')
+            if not self.is_owner(user, db) and row['teacher_id'] != user['id']:
+                fail(403, '此班級由另一位教師管理。')
+            return row
+
+        if action == 'room_create':
+            name = campus_text(body.get('name'), '班級名稱', 24)
+            now = datetime.now(timezone.utc).isoformat()
+            with self.db() as db:
+                cur = db.execute('INSERT INTO campus_rooms(teacher_id, name, created_at) VALUES(?,?,?)',
+                                 (user['id'], name, now))
+                rid = cur.lastrowid
+                db.execute('INSERT OR REPLACE INTO campus_room_members(user_id, room_id) VALUES(?,?)',
+                           (user['id'], rid))
+                return {'ok': True, 'rooms': rooms_of(db), 'room': room_info(db, user['id']),
+                        'note': f'已開設班級「{name}」，你而家喺呢個班級。'}, headers
+        if action == 'room_delete':
+            rid = number(body.get('roomId'), '班級編號', 1, 2 ** 63 - 1, True)
+            with self.db() as db:
+                owned_room(db, rid)
+                db.execute('DELETE FROM campus_room_members WHERE room_id=?', (rid,))
+                db.execute('DELETE FROM campus_chat WHERE room=?', (rid,))
+                db.execute('DELETE FROM campus_rooms WHERE id=?', (rid,))
+                return {'ok': True, 'rooms': rooms_of(db), 'room': room_info(db, user['id']),
+                        'note': '已解散班級房間。'}, headers
+        if action == 'room_switch':
+            rid = number(body.get('roomId'), '班級編號', 0, 2 ** 63 - 1, True)
+            with self.db() as db:
+                if rid:
+                    owned_room(db, rid)
+                    db.execute('INSERT OR REPLACE INTO campus_room_members(user_id, room_id) VALUES(?,?)',
+                               (user['id'], rid))
+                else:
+                    db.execute('DELETE FROM campus_room_members WHERE user_id=?', (user['id'],))
+                return {'ok': True, 'rooms': rooms_of(db), 'room': room_info(db, user['id']),
+                        'online': online_of(db, rid), 'chat': chat_of(db, scene, rid),
+                        'note': '已切換巡查班級：' + room_info(db, user['id'])['name']}, headers
+        if action == 'room_add_student':
+            rid = number(body.get('roomId'), '班級編號', 1, 2 ** 63 - 1, True)
+            username = campus_text(body.get('username'), '學生帳號', 40)
+            with self.db() as db:
+                owned_room(db, rid)
+                stu = db.execute('SELECT id, name, role FROM users WHERE username=?', (username,)).fetchone()
+                if not stu or stu['role'] != 'student':
+                    fail(400, '找不到此學生帳號。')
+                db.execute('INSERT OR REPLACE INTO campus_room_members(user_id, room_id) VALUES(?,?)',
+                           (stu['id'], rid))
+                return {'ok': True, 'rooms': rooms_of(db),
+                        'note': f'已將「{username}」加入班級。'}, headers
+        if action == 'room_add_class':
+            rid = number(body.get('roomId'), '班級編號', 1, 2 ** 63 - 1, True)
+            class_id = number(body.get('classId'), '班級編號', 1, 2 ** 63 - 1, True)
+            with self.db() as db:
+                owned_room(db, rid)
+                cls = db.execute('SELECT id, name, teacher_id FROM classes WHERE id=?', (class_id,)).fetchone()
+                if not cls:
+                    fail(400, '找不到此班級。')
+                if not self.is_owner(user, db) and cls['teacher_id'] != user['id']:
+                    fail(403, '此班級由另一位教師管理。')
+                students = db.execute('''SELECT cs.user_id FROM class_students cs
+                                         JOIN users u ON u.id=cs.user_id
+                                         WHERE cs.class_id=? AND u.role='student' AND u.disabled=0''',
+                                      (class_id,)).fetchall()
+                for s in students:
+                    db.execute('INSERT OR REPLACE INTO campus_room_members(user_id, room_id) VALUES(?,?)',
+                               (s['user_id'], rid))
+                return {'ok': True, 'rooms': rooms_of(db),
+                        'note': f'已由「{cls["name"]}」匯入 {len(students)} 位學生。'}, headers
+        if action == 'room_remove_student':
+            rid = number(body.get('roomId'), '班級編號', 1, 2 ** 63 - 1, True)
+            uid = number(body.get('userId'), '學生編號', 1, 2 ** 63 - 1, True)
+            with self.db() as db:
+                owned_room(db, rid)
+                row = db.execute('SELECT room_id FROM campus_room_members WHERE user_id=?', (uid,)).fetchone()
+                if not row or row['room_id'] != rid:
+                    fail(400, '該學生唔喺呢個班級。')
+                db.execute('DELETE FROM campus_room_members WHERE user_id=?', (uid,))
+                return {'ok': True, 'rooms': rooms_of(db), 'note': '已將學生移出班級。'}, headers
+        if action in ('chat_moderate', 'chat_delete', 'chat_mute', 'chat_unmute'):
+            with self.db() as db:
+                if action == 'chat_delete':
+                    mid = number(body.get('id'), '訊息編號', 1, 2 ** 63 - 1, True)
+                    db.execute('DELETE FROM campus_chat WHERE id=?', (mid,))
+                    note = '已刪除該則訊息。'
+                elif action in ('chat_mute', 'chat_unmute'):
+                    uid = number(body.get('userId'), '學生編號', 1, 2 ** 63 - 1, True)
+                    stu = db.execute("SELECT id FROM users WHERE id=? AND role='student'", (uid,)).fetchone()
+                    if not stu:
+                        fail(400, '找不到此學生。')
+                    if action == 'chat_mute':
+                        mins = number(body.get('minutes', 10), '禁言分鐘', 1, 60, True)
+                        db.execute('INSERT OR REPLACE INTO campus_mutes(user_id, until) VALUES(?,?)',
+                                   (uid, time.time() + mins * 60))
+                        note = f'已禁言 {mins} 分鐘。'
+                    else:
+                        db.execute('DELETE FROM campus_mutes WHERE user_id=?', (uid,))
+                        note = '已解除禁言。'
+                else:
+                    note = ''
+                res = moderation_of(db)
+            return {'ok': True, 'moderation': res, 'note': note}, headers
         fail(400, '不支援的校園操作。')
 
     def _dispatch_state(self, method, path, body, user, headers):

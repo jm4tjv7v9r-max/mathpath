@@ -704,6 +704,120 @@ class APITests(unittest.TestCase):
                                cookie=self.teacher, expect=200)
         self.assertEqual(r['chat'], [])
 
+    def test_campus_p4_class_rooms_and_moderation(self):
+        """P4：班級房間私隱隔離、由既有班級匯入、教師審核／刪訊／禁言。"""
+        with self.app.db() as db:
+            tid = db.execute("SELECT id FROM users WHERE username='teacher'").fetchone()['id']
+            sid = db.execute("SELECT id FROM users WHERE username='student'").fetchone()['id']
+            db.execute('INSERT INTO users(username,name,role,password) VALUES(?,?,?,?)',
+                       ('stu2', '李小華', 'student', server.password_hash('Math1234!')))
+            s2 = db.execute("SELECT id FROM users WHERE username='stu2'").fetchone()['id']
+            cur = db.execute('INSERT INTO classes(teacher_id,name) VALUES(?,?)', (tid, '三年甲班'))
+            cid = cur.lastrowid
+            db.execute('INSERT INTO class_students(class_id,user_id) VALUES(?,?)', (cid, sid))
+            db.execute('INSERT INTO class_students(class_id,user_id) VALUES(?,?)', (cid, s2))
+        stu2 = self.login('stu2', 'Math1234!')
+        # 教師開設校園班級並由既有班級一次匯入兩位學生
+        _, r, _ = self.request('POST', '/api/campus', {'action': 'room_create', 'name': '中三A'},
+                               cookie=self.teacher, expect=200)
+        rid_a = r['room']['id']
+        self.assertEqual(r['room']['name'], '中三A')
+        _, r, _ = self.request('GET', '/api/campus', cookie=self.student, expect=200)
+        self.assertEqual(r['room']['id'], 0)
+        self.assertEqual(r['room']['name'], '未分班')
+        _, r, _ = self.request('POST', '/api/campus',
+                               {'action': 'room_add_class', 'roomId': rid_a, 'classId': cid},
+                               cookie=self.teacher, expect=200)
+        self.assertIn('2 位學生', r['note'])
+        self.assertEqual(len(r['rooms'][0]['members']), 2)
+        # 兩位學生各自改暱稱
+        for cookie, name in ((self.student, '小數迷'), (stu2, '阿樂')):
+            self.request('POST', '/api/campus', {'action': 'set_character', 'name': name},
+                         cookie=cookie, expect=200)
+        # 同班可互相見到在線位置與聊天
+        for cookie in (self.student, stu2, self.teacher):
+            self.request('POST', '/api/campus',
+                         {'action': 'sync', 'scene': 'gate', 'x': 8, 'y': 8, 'face': 'down'},
+                         cookie=cookie, expect=200)
+        _, r, _ = self.request('POST', '/api/campus',
+                               {'action': 'chat', 'scene': 'gate', 'message': '同班打招呼'},
+                               cookie=self.student, expect=200)
+        self.assertEqual(r['chat'][-1]['name'], '小數迷')
+        _, r, _ = self.request('GET', '/api/campus?scene=gate', cookie=stu2, expect=200)
+        self.assertEqual(r['chat'][-1]['message'], '同班打招呼')
+        with self.app.db() as db:
+            tname = db.execute("SELECT name FROM users WHERE username='teacher'").fetchone()['name']
+        self.assertEqual({o['name'] for o in r['online']}, {'小數迷', '阿樂', tname})
+        # 開第二個班級並將 stu2 轉過去 → 兩班完全隔離
+        _, r, _ = self.request('POST', '/api/campus', {'action': 'room_create', 'name': '中三B'},
+                               cookie=self.teacher, expect=200)
+        rid_b = r['room']['id']
+        self.request('POST', '/api/campus',
+                     {'action': 'room_add_student', 'roomId': rid_b, 'username': 'stu2'},
+                     cookie=self.teacher, expect=200)
+        time.sleep(1.6)
+        _, r, _ = self.request('POST', '/api/campus',
+                               {'action': 'chat', 'scene': 'gate', 'message': 'A班秘密'},
+                               cookie=self.student, expect=200)
+        _, r, _ = self.request('GET', '/api/campus?scene=gate', cookie=stu2, expect=200)
+        self.assertNotIn('A班秘密', [m['message'] for m in r['chat']])
+        self.assertNotIn('小數迷', [o['name'] for o in r['online']])
+        _, r, _ = self.request('GET', '/api/campus?scene=gate', cookie=self.student, expect=200)
+        self.assertIn('A班秘密', [m['message'] for m in r['chat']])
+        # 教師切換巡查中三B，只見到 B 班
+        _, r, _ = self.request('POST', '/api/campus',
+                               {'action': 'room_switch', 'roomId': rid_b},
+                               cookie=self.teacher, expect=200)
+        self.assertEqual(r['room']['id'], rid_b)
+        self.assertNotIn('A班秘密', [m['message'] for m in r['chat']])
+        # 審核列表橫跨所有班級，可刪除單條訊息、禁言與解除禁言
+        _, r, _ = self.request('POST', '/api/campus', {'action': 'chat_moderate'},
+                               cookie=self.teacher, expect=200)
+        msgs = r['moderation']['items']
+        self.assertTrue(any(m['message'] == 'A班秘密' and m['roomName'] == '中三A' for m in msgs))
+        self.assertTrue(any(m['message'] == '同班打招呼' for m in msgs))
+        secret_id = next(m['id'] for m in msgs if m['message'] == 'A班秘密')
+        self.request('POST', '/api/campus', {'action': 'chat_delete', 'id': secret_id},
+                     cookie=self.teacher, expect=200)
+        _, r, _ = self.request('GET', '/api/campus?scene=gate', cookie=self.student, expect=200)
+        self.assertNotIn('A班秘密', [m['message'] for m in r['chat']])
+        self.request('POST', '/api/campus',
+                     {'action': 'chat_mute', 'userId': sid, 'minutes': 10},
+                     cookie=self.teacher, expect=200)
+        self.request('POST', '/api/campus',
+                     {'action': 'chat', 'scene': 'gate', 'message': '禁言後發言'},
+                     cookie=self.student, expect=429)
+        _, r, _ = self.request('POST', '/api/campus',
+                               {'action': 'chat_moderate'}, cookie=self.teacher, expect=200)
+        self.assertTrue(any(m['userId'] == sid for m in r['moderation']['mutes']))
+        self.request('POST', '/api/campus', {'action': 'chat_unmute', 'userId': sid},
+                     cookie=self.teacher, expect=200)
+        time.sleep(1.6)
+        self.request('POST', '/api/campus',
+                     {'action': 'chat', 'scene': 'gate', 'message': '解除禁言後發言'},
+                     cookie=self.student, expect=200)
+        # 學生唔可以碰任何班級管理／審核 API
+        for act, extra in (('room_create', {'name': '非法班'}),
+                           ('room_delete', {'roomId': rid_a}),
+                           ('room_switch', {'roomId': rid_b}),
+                           ('room_add_student', {'roomId': rid_a, 'username': 'stu2'}),
+                           ('room_add_class', {'roomId': rid_a, 'classId': cid}),
+                           ('room_remove_student', {'roomId': rid_a, 'userId': s2}),
+                           ('chat_moderate', {}),
+                           ('chat_delete', {'id': 1}),
+                           ('chat_mute', {'userId': s2, 'minutes': 10}),
+                           ('chat_unmute', {'userId': s2})):
+            self.request('POST', '/api/campus', dict(action=act, **extra),
+                         cookie=self.student, expect=403)
+        # 移出學生與解散班級
+        self.request('POST', '/api/campus',
+                     {'action': 'room_remove_student', 'roomId': rid_a, 'userId': sid},
+                     cookie=self.teacher, expect=200)
+        _, r, _ = self.request('POST', '/api/campus',
+                               {'action': 'room_delete', 'roomId': rid_a},
+                               cookie=self.teacher, expect=200)
+        self.assertNotIn(rid_a, [x['id'] for x in r['rooms']])
+
     def test_competition_topic_exists_with_subtopics(self):
         # 課外比賽題獨立成一個主分類，子分類依比賽／來源區分；
         # 這是教師用來按來源挑題的依據，不能被誤刪。
