@@ -4363,6 +4363,56 @@ class PureTests(unittest.TestCase):
                 self.assertEqual(result.stdout.splitlines(), [str(executable), str(directory / 'server.py'), '--port', '9876'])
                 executable.unlink()
 
+    def test_legacy_campus_tables_get_missing_columns_before_new_index(self):
+        """舊校園 DB（campus_chat 無 room、campus_presence 無 walking、campus_characters 無 sprite）
+        必須喺建立新 index 之前先補欄；否則 CREATE INDEX ... campus_chat(room,...) 會報
+        「no such column: room」令整個 server 初始化失敗（線上 503）。"""
+        import sqlite3
+        with tempfile.TemporaryDirectory(prefix='mathpath-legacy-campus-') as tmp:
+            root = Path(tmp)
+            app = server.Application(root / 'data', static_dir=root)
+            app.initialize()
+            path = Path(app.db_path)
+            # 模擬 P3/P4 之前已經存在的校園表：抹走後加的欄。
+            con = sqlite3.connect(path)
+            con.executescript('''
+                ALTER TABLE campus_chat RENAME TO campus_chat_old;
+                CREATE TABLE campus_chat (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL REFERENCES users(id),
+                    scene TEXT NOT NULL, message TEXT NOT NULL, at REAL NOT NULL);
+                ALTER TABLE campus_presence RENAME TO campus_presence_old;
+                CREATE TABLE campus_presence (
+                    user_id INTEGER PRIMARY KEY REFERENCES users(id),
+                    scene TEXT NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL,
+                    face TEXT NOT NULL DEFAULT 'down', updated_at REAL NOT NULL);
+                ALTER TABLE campus_characters RENAME TO campus_characters_old;
+                CREATE TABLE campus_characters (
+                    user_id INTEGER PRIMARY KEY REFERENCES users(id),
+                    name TEXT NOT NULL, hair TEXT NOT NULL DEFAULT 'long',
+                    hair_color TEXT NOT NULL DEFAULT 'dark', bottom TEXT NOT NULL DEFAULT 'skirt',
+                    bag TEXT NOT NULL DEFAULT 'navy', updated_at TEXT NOT NULL);
+                DROP TABLE campus_chat_old;
+                DROP TABLE campus_presence_old;
+                DROP TABLE campus_characters_old;
+            ''')
+            con.commit()
+            con.close()
+            for name, col in (('campus_chat', 'room'), ('campus_presence', 'walking'),
+                             ('campus_characters', 'sprite')):
+                cols = {r[1] for r in sqlite3.connect(path).execute(f'PRAGMA table_info({name})')}
+                self.assertNotIn(col, cols, f'{name} 應該缺 {col} 欄以模擬舊 DB')
+            # 重新初始化（等同 Render 重啟時撞到舊 DB）必須成功。
+            app2 = server.Application(root / 'data', static_dir=root)
+            app2.initialize()
+            self.assertFalse(app2.init_error, f'舊校園 DB 初始化失敗：{app2.init_error}')
+            con2 = sqlite3.connect(path)
+            for name, col in (('campus_chat', 'room'), ('campus_presence', 'walking'),
+                              ('campus_characters', 'sprite')):
+                cols = {r[1] for r in con2.execute(f'PRAGMA table_info({name})')}
+                self.assertIn(col, cols, f'{name} 應已補 {col} 欄')
+            con2.close()
+
     def test_rule_verdict_says_unknown_instead_of_wrong(self):
         """無法判定時要說「不知道」，不可以硬判成「答錯」。
 

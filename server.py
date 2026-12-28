@@ -705,6 +705,39 @@ def campus_progress_apply(state, event, key, npc_ids=()):
     return st, unlocked, new_mem
 
 
+def campus_preflight_columns(db):
+    """舊版校園表遷移：喺建立新 index 之前，先幫現有表補齊新欄位。
+
+    線上 DB 喺 P3/P4 之前已存在 campus_chat（無 room）／campus_presence（無 walking）／
+    campus_characters（無 sprite）；若等到 executescript 內 CREATE INDEX ... (room,...)
+    先至 ALTER，會因為欄位未存在而報「no such column: room」令成個 server 起唔到。
+    """
+    try:
+        t = db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='campus_chat'").fetchone()
+        if t:
+            cols = {r['name'] for r in db.execute('PRAGMA table_info(campus_chat)').fetchall()}
+            if 'room' not in cols:
+                db.execute('ALTER TABLE campus_chat ADD COLUMN room INTEGER NOT NULL DEFAULT 0')
+    except sqlite3.Error:
+        pass
+    try:
+        t = db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='campus_presence'").fetchone()
+        if t:
+            cols = {r['name'] for r in db.execute('PRAGMA table_info(campus_presence)').fetchall()}
+            if 'walking' not in cols:
+                db.execute('ALTER TABLE campus_presence ADD COLUMN walking INTEGER NOT NULL DEFAULT 0')
+    except sqlite3.Error:
+        pass
+    try:
+        t = db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='campus_characters'").fetchone()
+        if t:
+            cols = {r['name'] for r in db.execute('PRAGMA table_info(campus_characters)').fetchall()}
+            if 'sprite' not in cols:
+                db.execute('ALTER TABLE campus_characters ADD COLUMN sprite INTEGER NOT NULL DEFAULT 0')
+    except sqlite3.Error:
+        pass
+
+
 def campus_room_empty():
     return {'collab': [], 'memories': []}
 
@@ -6877,6 +6910,7 @@ class Application:
     def initialize(self):
         with self.db() as db:
             db.execute(f'PRAGMA journal_mode={db_journal()}')
+            campus_preflight_columns(db)
             db.executescript('''
                 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
                 -- Web Push 訂閱：一位學生可能在手機／電腦各訂閱一次，所以用 endpoint 唯一。
@@ -7253,9 +7287,6 @@ class Application:
             pcols = {r['name'] for r in db.execute('PRAGMA table_info(campus_presence)').fetchall()}
             if pcols and 'walking' not in pcols:
                 db.execute('ALTER TABLE campus_presence ADD COLUMN walking INTEGER NOT NULL DEFAULT 0')
-            ccols = {r['name'] for r in db.execute('PRAGMA table_info(campus_chat)').fetchall()}
-            if ccols and 'room' not in ccols:
-                db.execute('ALTER TABLE campus_chat ADD COLUMN room INTEGER NOT NULL DEFAULT 0')
             load_topic_tree(db)
         os.chmod(self.db_path, 0o600)
         self.reload_ai()
