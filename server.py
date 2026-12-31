@@ -71,7 +71,7 @@ OPENCLASS_MIMES = (
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'application/vnd.geogebra.file', 'application/vnd.geogebra.tool',
     'image/png', 'image/jpeg', 'image/webp', 'image/gif',
-    'application/zip', 'text/plain', 'text/csv',
+    'application/zip', 'text/plain', 'text/csv', 'text/html',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     'application/vnd.ms-excel', 'application/octet-stream',
 )
@@ -186,6 +186,8 @@ def query_allowed(path, query):
         return True
     return not query or path in QUERY_PATHS or bool(
         re.fullmatch(r'/api/paper-grades/drafts/[1-9]\d{0,17}/pages', path)
+        # 公開課課件：HTML 可直接展示（?inline=1）。
+        or re.fullmatch(r'/api/openclass/file/[1-9]\d{0,17}', path)
         # 做題彙總（可按 userId／limit／offset 篩選）與單題明細。
         or re.fullmatch(r'/api/attempts/summary(?:/[1-9]\d{0,17})?', path))
 # 需要串流下載的教師端點（不經過一般 JSON 回應）。
@@ -4798,7 +4800,7 @@ def sections_from_pdf_data(raw_sections):
 def decode_data_url(value, allowed, limit=MAX_FILE):
     if not isinstance(value, str) or len(value) > 4 * ((limit + 2) // 3) + 100:
         fail(413, '檔案不得超過 %d MB。' % (limit // (1024 * 1024)))
-    match = re.fullmatch(r'data:([a-z]+/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)', value)
+    match = re.fullmatch(r'data:([a-z]+/[a-z0-9.+-]+)(?:;[a-z0-9-]+=[a-z0-9.+-]+)*;base64,([A-Za-z0-9+/=]+)', value)
     if not match or match[1] not in allowed:
         fail(400, '請提供支援格式的 base64 dataURL。')
     try:
@@ -12183,12 +12185,13 @@ class Application:
                 if not it:
                     fail(404, '找不到此項目。')
                 own_page(db, load_page(db, it['page_id']))
-                if it['kind'] != 'link':
-                    fail(400, '只有網址可以設定直接展示。')
+                is_html = (it['file_name'] or '').lower().endswith(('.html', '.htm'))
+                if it['kind'] != 'link' and not (it['kind'] == 'file' and is_html):
+                    fail(400, '只有網址或 HTML 檔可以設定直接展示。')
                 db.execute('UPDATE openclass_items SET embed=? WHERE id=?', (embed, iid))
                 db.execute('UPDATE openclass_pages SET updated_at=? WHERE id=?', (now_iso(), it['page_id']))
                 items = items_of(db, it['page_id'])
-            return {'ok': True, 'items': items, 'note': '已設為直接展示。' if embed else '已改為普通連結。'}, headers
+            return {'ok': True, 'items': items, 'note': '已設為直接展示。' if embed else '已取消直接展示。'}, headers
 
         if action == 'add_file':
             self.teacher(user)
@@ -12197,6 +12200,11 @@ class Application:
             fname = clean_text(body.get('filename'), '檔名', 200)
             ext = fname.rsplit('.', 1)[-1].lower() if '.' in fname else ''
             data, mime = decode_data_url(body.get('file'), OPENCLASS_MIMES, MAX_OPENCLASS_FILE)
+            is_html = ext in ('html', 'htm')
+            if is_html:
+                mime = 'text/html'
+            # HTML 檔預設直接展示（嵌入頁面）；其他課件維持普通下載連結。
+            embed = 1 if is_html else 0
             key, blob = '', data
             if self.storage.mode == 'r2':
                 key, blob = self.storage.put_doc('openclass', data, mime, ext, MAX_OPENCLASS_FILE), None
@@ -12204,12 +12212,12 @@ class Application:
                 own_page(db, load_page(db, pid))
                 sort = db.execute('SELECT COALESCE(MAX(sort),0)+1 FROM openclass_items WHERE page_id=?',
                                   (pid,)).fetchone()[0]
-                db.execute('INSERT INTO openclass_items(page_id,kind,label,url,file_key,file_name,'
-                           'file_mime,file_size,file_data,sort,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
-                           (pid, 'file', label, '', key, fname, mime, len(data), blob, sort, now_iso()))
+                db.execute('INSERT INTO openclass_items(page_id,kind,label,url,embed,file_key,file_name,'
+                           'file_mime,file_size,file_data,sort,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
+                           (pid, 'file', label, '', embed, key, fname, mime, len(data), blob, sort, now_iso()))
                 db.execute('UPDATE openclass_pages SET updated_at=? WHERE id=?', (now_iso(), pid))
                 items = items_of(db, pid)
-            return {'ok': True, 'items': items, 'note': '已上載課件。'}, headers
+            return {'ok': True, 'items': items, 'note': '已上載 HTML 網頁，會直接展示喺頁面。' if is_html else '已上載課件。'}, headers
 
         if action == 'delete_item':
             self.teacher(user)
@@ -13330,18 +13338,29 @@ class Handler(BaseHTTPRequestHandler):
          "frame-ancestors 'none'"),
     )
 
-    def _send_security_headers(self):
+    def _send_security_headers(self, overrides=None):
+        # overrides：逐個 header 覆寫（值為 None 代表唔發）；用於公開課 HTML 預覽要
+        # 放寬 X-Frame-Options（SAMEORIGIN）並加上 CSP sandbox。
+        overrides = overrides or {}
         for key, value in self.SECURITY_HEADERS:
+            if key in overrides:
+                value = overrides[key]
+                if value is None:
+                    continue
             self.send_header(key, value)
+        known = {k for k, _ in self.SECURITY_HEADERS}
+        for key, value in overrides.items():
+            if key not in known and value is not None:
+                self.send_header(key, value)
 
     def respond(self, status, payload, headers=None, mime='application/json; charset=utf-8',
-                cache='no-store'):
+                cache='no-store', security=None):
         data = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode() if isinstance(payload, (dict, list)) else payload
         self.send_response(status)
         self.send_header('Content-Type', mime)
         self.send_header('Content-Length', str(len(data)))
         self.send_header('Cache-Control', cache)
-        self._send_security_headers()
+        self._send_security_headers(security)
         self.send_header('Connection', 'close')
         for key, value in (headers or {}).items():
             self.send_header(key, value)
@@ -13678,6 +13697,21 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     data, mime = item['file_data'], item['file_mime']
                 name = item['file_name'] or 'file'
+                is_html = name.lower().endswith(('.html', '.htm')) or (item['file_mime'] or '').lower() == 'text/html'
+                want_inline = dict(parse_qsl(parsed.query)).get('inline') == '1'
+                if is_html and want_inline:
+                    # 上載嘅 HTML 同我哋同源：用 CSP sandbox（刻意唔加 allow-same-origin）令佢變成
+                    # opaque origin——入面嘅 script 照跑，但攞唔到我哋嘅 cookie／storage／parent DOM；
+                    # 同時 X-Frame-Options 放寬成 SAMEORIGIN，先可以喺自己頁面嘅 iframe 內展示。
+                    self.respond(200, data, {'Content-Disposition': 'inline'},
+                                 'text/html; charset=utf-8', security={
+                                     'X-Frame-Options': 'SAMEORIGIN',
+                                     'Content-Security-Policy': (
+                                         'sandbox allow-scripts allow-popups allow-forms '
+                                         "allow-modals allow-downloads; frame-ancestors 'self'"),
+                                     'Content-Security-Policy-Report-Only': None,
+                                 })
+                    return
                 disp = "attachment; filename*=UTF-8''" + quote(name)
                 self.respond(200, data, {'Content-Disposition': disp},
                              mime or item['file_mime'] or 'application/octet-stream')

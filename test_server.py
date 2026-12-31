@@ -3242,6 +3242,65 @@ class APITests(unittest.TestCase):
                      {'action': 'set_embed', 'id': fid, 'embed': True},
                      cookie=self.teacher, expect=400)
 
+    def test_openclass_html_upload_and_inline_preview(self):
+        """HTML 檔可上載並直接展示：自動 embed、inline 預覽加 CSP sandbox、下載仍為附件。"""
+        html = '<!doctype html><html><body><h1>公開課互動</h1><script>document.title="ok"</script></body></html>'
+        data_url = 'data:text/html;charset=utf-8;base64,' + base64.b64encode(html.encode()).decode()
+        _, r, _ = self.request('POST', '/api/openclass',
+                               {'action': 'create_page', 'title': 'HTML 公開課'},
+                               cookie=self.teacher, expect=200)
+        pid = r['page']['id']
+        _, r, _ = self.request('POST', '/api/openclass',
+                               {'action': 'add_file', 'pageId': pid, 'label': '互動網頁',
+                                'filename': 'interactive.html', 'file': data_url},
+                               cookie=self.teacher, expect=200)
+        html_item = r['items'][0]
+        self.assertEqual(html_item['kind'], 'file')
+        self.assertEqual(html_item['fileMime'], 'text/html')
+        self.assertTrue(html_item['embed'], 'HTML 檔上載後應預設直接展示')
+        # 非 HTML 檔維持普通下載，唔可以設 embed
+        _, r, _ = self.request('POST', '/api/openclass',
+                               {'action': 'add_file', 'pageId': pid, 'label': '講義',
+                                'filename': '講義.pdf', 'file': pdf_url([])},
+                               cookie=self.teacher, expect=200)
+        pdf_item = r['items'][1]
+        self.assertFalse(pdf_item['embed'])
+        self.request('POST', '/api/openclass',
+                     {'action': 'set_embed', 'id': pdf_item['id'], 'embed': True},
+                     cookie=self.teacher, expect=400)
+        # HTML 檔可切換直接展示
+        _, r, _ = self.request('POST', '/api/openclass',
+                               {'action': 'set_embed', 'id': html_item['id'], 'embed': False},
+                               cookie=self.teacher, expect=200)
+        self.assertFalse(r['items'][0]['embed'])
+        _, r, _ = self.request('POST', '/api/openclass',
+                               {'action': 'set_embed', 'id': html_item['id'], 'embed': True},
+                               cookie=self.teacher, expect=200)
+        self.assertTrue(r['items'][0]['embed'])
+        # 未發佈：學生 inline 預覽 404
+        self.request('GET', '/api/openclass/file/%d?inline=1' % html_item['id'],
+                     cookie=self.student, expect=404)
+        # 發佈後：inline 預覽用 text/html + CSP sandbox（無 allow-same-origin）+ SAMEORIGIN
+        self.request('POST', '/api/openclass',
+                     {'action': 'publish_page', 'id': pid, 'status': 'published'},
+                     cookie=self.teacher, expect=200)
+        status, body, headers = self.request('GET', '/api/openclass/file/%d?inline=1' % html_item['id'],
+                                             expect=200)
+        self.assertEqual(body, html.encode())
+        self.assertTrue(headers['Content-Type'].startswith('text/html'))
+        self.assertIn('inline', headers['Content-Disposition'])
+        self.assertEqual(headers.get('X-Frame-Options'), 'SAMEORIGIN')
+        csp = headers.get('Content-Security-Policy', '')
+        self.assertIn('sandbox', csp)
+        self.assertIn('allow-scripts', csp)
+        self.assertNotIn('allow-same-origin', csp)
+        self.assertIn("frame-ancestors 'self'", csp)
+        # 唔帶 inline（或非 HTML 檔）仍舊係附件下載
+        _, _, headers = self.request('GET', '/api/openclass/file/%d' % html_item['id'], expect=200)
+        self.assertTrue(headers['Content-Disposition'].startswith('attachment'))
+        _, _, headers = self.request('GET', '/api/openclass/file/%d?inline=1' % pdf_item['id'], expect=200)
+        self.assertTrue(headers['Content-Disposition'].startswith('attachment'))
+
 class AIFailureTests(unittest.TestCase):
     """AI 連線／回應異常時的診斷訊息與救援行為。"""
 

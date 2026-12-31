@@ -63,7 +63,7 @@ ALLOWED_MIME = ('image/png', 'image/jpeg', 'image/webp')
 ALLOWED_DOC_EXT = (
     'pdf', 'ppt', 'pptx', 'pps', 'ppsx', 'doc', 'docx',
     'ggb', 'ggt', 'png', 'jpg', 'jpeg', 'webp', 'gif',
-    'zip', 'txt', 'csv', 'xlsx', 'xls',
+    'zip', 'txt', 'csv', 'xlsx', 'xls', 'html', 'htm',
 )
 EXTENSIONS = {'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp'}
 
