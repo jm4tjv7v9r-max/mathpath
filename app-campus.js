@@ -93,6 +93,10 @@ function campusCss(){
 }
 
 async function campusPage(){
+  if(!window.CAMPUS_ENABLED){
+    if(typeof page!=='undefined'){page='home';dashboardPage();}
+    return;
+  }
   if(!S.user)return loginModal(campusPage);
   const isTeacher=S.user.role==='teacher';
   campusCss();

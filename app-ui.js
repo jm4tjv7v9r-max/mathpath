@@ -80,7 +80,8 @@ function shell(){// 「新手上路」放最後——那是第一次來看的，
     // 獨立入口：按下去直接開「佈置作業」視窗，不必先進作業頁再找按鈕。
     {id:'assign',label:'佈置作業',iconId:'import'},
     {id:'coins',label:'金幣',iconId:'coin'},
-    {id:'campus',label:'校園冒險',iconId:'campus'},
+    // 校園冒險暫時關閉：入口隱藏，重新開放時把 app.js 的 CAMPUS_ENABLED 改回 true 再於此行取消註解。
+    // {id:'campus',label:'校園冒險',iconId:'campus'},
     {key:'review',label:'批閱',iconId:'edit',
      children:[['mistakes','作答批閱'],['paper','紙本批改'],['paperbatch','全班批改']]},
     {key:'bank',label:'題庫與入題',iconId:'bank',
@@ -107,7 +108,8 @@ function shell(){// 「新手上路」放最後——那是第一次來看的，
       return head+kids;
     }).join('');
   }else{
-    let nav=[['home','首頁'],['classroom','課堂'],['bank','智能題庫'],['practice','自主練習'],['homework','測驗與作業'],['mock','競賽訓練'],['mistakes','錯題本'],['growth','學習分析'],['campus','校園冒險','campus']];
+    let nav=[['home','首頁'],['classroom','課堂'],['bank','智能題庫'],['practice','自主練習'],['homework','測驗與作業'],['mock','競賽訓練'],['mistakes','錯題本'],['growth','學習分析']];
+    if(window.CAMPUS_ENABLED)nav.push(['campus','校園冒險','campus']);
     if(S.user?.role!=='student')nav=nav.filter(([id])=>id!=='mock');
     navHtml=nav.map(([id,label,ic])=>navRow(id,label,page===id,false,ic)).join('');
   }
