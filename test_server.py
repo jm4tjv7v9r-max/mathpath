@@ -3109,6 +3109,91 @@ class APITests(unittest.TestCase):
             self.assertTrue(all('assignmentId' in i for i in r['items']))
 
 
+    def test_openclass_pages_links_files_publish_and_permissions(self):
+        """公開課資源：教師建立頁面／加入網址與課件／發佈；學生與訪客只讀已發佈；越權 403。"""
+        # 訪客可以讀已發佈頁面列表（未發佈前為空），但唔可以管理
+        _, r, _ = self.request('GET', '/api/openclass', expect=200)
+        self.assertEqual(r['pages'], [])
+        self.assertFalse(r['canManage'])
+        self.request('POST', '/api/openclass', {'action': 'create_page', 'title': 'x'},
+                     cookie=self.student, expect=403)
+        self.request('POST', '/api/openclass', {'action': 'create_page', 'title': 'x'}, expect=401)
+        # 教師建立頁面
+        _, r, _ = self.request('POST', '/api/openclass',
+                               {'action': 'create_page', 'title': '二次方程公開課',
+                                'date': '2026-12-31', 'session': '第3節', 'subject': '數學'},
+                               cookie=self.teacher, expect=200)
+        pid = r['page']['id']
+        self.assertEqual(r['page']['status'], 'draft')
+        # 加網址：只接受 http(s)，唔收 javascript:
+        self.request('POST', '/api/openclass',
+                     {'action': 'add_link', 'pageId': pid, 'label': 'GeoGebra 互動',
+                      'url': 'https://www.geogebra.org/calculator'},
+                     cookie=self.teacher, expect=200)
+        self.request('POST', '/api/openclass',
+                     {'action': 'add_link', 'pageId': pid, 'label': '壞連結',
+                      'url': 'javascript:alert(1)'},
+                     cookie=self.teacher, expect=400)
+        # 上載課件（PDF）
+        _, r, _ = self.request('POST', '/api/openclass',
+                               {'action': 'add_file', 'pageId': pid, 'label': '課堂講義',
+                                'filename': '講義.pdf', 'file': pdf_url([])},
+                               cookie=self.teacher, expect=200)
+        self.assertEqual(len(r['items']), 2)
+        self.assertTrue(r['items'][1]['hasFile'])
+        # 未發佈：學生同訪客都睇唔到
+        _, r, _ = self.request('GET', '/api/openclass', cookie=self.student, expect=200)
+        self.assertEqual(r['pages'], [])
+        _, r, _ = self.request('GET', '/api/openclass', expect=200)
+        self.assertEqual(r['pages'], [])
+        # 發佈後學生同訪客都睇到，但唔可以管理
+        self.request('POST', '/api/openclass',
+                     {'action': 'publish_page', 'id': pid, 'status': 'published'},
+                     cookie=self.teacher, expect=200)
+        _, r, _ = self.request('GET', '/api/openclass', cookie=self.student, expect=200)
+        self.assertEqual(len(r['pages']), 1)
+        self.assertFalse(r['canManage'])
+        _, r, _ = self.request('GET', '/api/openclass', expect=200)
+        self.assertEqual(len(r['pages']), 1)
+        # 學生嘗試改頁／刪項目 → 403
+        for act, extra in (('update_page', {'id': pid, 'title': 'hack'}),
+                           ('delete_page', {'id': pid}),
+                           ('delete_item', {'id': 1}),
+                           ('add_link', {'pageId': pid, 'label': 'x', 'url': 'https://x.test'})):
+            self.request('POST', '/api/openclass', dict(action=act, **extra),
+                         cookie=self.student, expect=403)
+        # 教師可刪項目
+        _, r, _ = self.request('GET', '/api/openclass', cookie=self.teacher, expect=200)
+        item_id = r['pages'][0]['items'][0]['id']
+        _, r, _ = self.request('POST', '/api/openclass',
+                               {'action': 'delete_item', 'id': item_id},
+                               cookie=self.teacher, expect=200)
+        self.assertEqual(len(r['items']), 1)
+
+    def test_openclass_file_download_after_publish(self):
+        """課件檔案：發佈後學生可下載，未發佈時學生 404。"""
+        _, r, _ = self.request('POST', '/api/openclass',
+                               {'action': 'create_page', 'title': 'PDF 公開課'},
+                               cookie=self.teacher, expect=200)
+        pid = r['page']['id']
+        _, r, _ = self.request('POST', '/api/openclass',
+                               {'action': 'add_file', 'pageId': pid, 'label': '講義',
+                                'filename': '講義.pdf', 'file': pdf_url([])},
+                               cookie=self.teacher, expect=200)
+        fid = r['items'][0]['id']
+        # 未發佈 → 學生下載 404
+        self.request('GET', '/api/openclass/file/%d' % fid, cookie=self.student, expect=404)
+        self.request('POST', '/api/openclass',
+                     {'action': 'publish_page', 'id': pid, 'status': 'published'},
+                     cookie=self.teacher, expect=200)
+        # 發佈後 → 學生與訪客都下載到 PDF
+        status, body, headers = self.request('GET', '/api/openclass/file/%d' % fid,
+                                             cookie=self.student, expect=200)
+        self.assertTrue(body.startswith(b'%PDF'))
+        self.assertIn('Content-Disposition', headers)
+        status, body, headers = self.request('GET', '/api/openclass/file/%d' % fid, expect=200)
+        self.assertTrue(body.startswith(b'%PDF'))
+
 class AIFailureTests(unittest.TestCase):
     """AI 連線／回應異常時的診斷訊息與救援行為。"""
 

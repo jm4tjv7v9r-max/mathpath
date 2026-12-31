@@ -1,0 +1,43 @@
+/* ── 公開課資源 ── */
+.oc-list{display:grid;gap:14px;margin-top:16px}
+.oc-card{border:1px solid #e2dcf0;border-radius:14px;background:#fff;padding:16px 18px}
+.oc-card-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:10px}
+.oc-card h3{margin:0 0 4px;font-size:17px;color:#241c38}
+.oc-meta{margin:0;font-size:13px;color:#5b506c}
+.oc-note{margin:6px 0 0;font-size:13px;color:#3a3350}
+.oc-card-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.oc-status{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid}
+.oc-status.pub{background:#e9f7ef;border-color:#8fd3ac;color:#1d5c38}
+.oc-status.draft{background:#f4f1fa;border-color:#cfc6e6;color:#5b506c}
+.oc-card-actions button{font-size:13px;padding:5px 10px;border:1px solid #b9a9e6;border-radius:8px;background:#fff;color:#35276c;cursor:pointer}
+.oc-card-actions button:hover{background:#f0ebff}
+.oc-card-actions button.danger{border-color:#e8a7a7;color:#8a2020}
+.oc-items{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.oc-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #e6e0f2;border-radius:10px;background:#faf8ff}
+.oc-kind{font-size:12px;padding:2px 7px;border-radius:6px;background:#e6e0ff;color:#35276c;white-space:nowrap}
+.oc-kind-file{background:#fff1d6;color:#7a5200}
+.oc-link{flex:1;min-width:0;font-size:14px;color:#3a2c7a;font-weight:600;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oc-link:hover{text-decoration:underline}
+.oc-ext{margin-left:4px;color:#6b5f8a}
+.oc-size{font-size:12px;color:#6b5f8a;white-space:nowrap}
+.oc-del{font-size:12px;padding:3px 8px;border:1px solid #e8a7a7;border-radius:6px;background:#fff;color:#8a2020;cursor:pointer}
+.oc-empty{margin:12px 0 0;font-size:13px;color:#6b5f8a}
+.oc-editor{min-width:0}
+.oc-form{display:grid;gap:10px;margin:12px 0}
+.oc-form label{display:grid;gap:4px;font-size:13px;font-weight:600;color:#35276c}
+.oc-form input{font-weight:400;font-size:14px;padding:8px 10px;border:1px solid #cfc6e6;border-radius:8px;min-width:0}
+.oc-form-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.oc-form-row input{flex:1;min-width:160px}
+.oc-form-row button{font-size:13px;padding:8px 12px;border:1px solid #8c7bc9;border-radius:8px;background:#4b3d8f;color:#fff;font-weight:600;cursor:pointer;white-space:nowrap}
+.oc-add{border-top:1px dashed #d9d2e8;padding-top:12px;margin-top:6px}
+.oc-add h3{font-size:14px;margin:8px 0 6px;color:#35276c}
+.oc-editor-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.oc-editor-actions button{font-size:14px;padding:9px 16px;border-radius:9px;border:1px solid #8c7bc9;background:#fff;color:#35276c;font-weight:600;cursor:pointer}
+.oc-editor-actions button.primary{background:#4b3d8f;color:#fff}
+@media(max-width:640px){
+  .oc-card{padding:12px 14px}
+  .oc-form-row{flex-direction:column;align-items:stretch}
+  .oc-form-row button{width:100%}
+  .oc-item{flex-wrap:wrap}
+  .oc-link{white-space:normal}
+}

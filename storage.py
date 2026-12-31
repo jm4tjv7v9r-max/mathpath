@@ -59,6 +59,12 @@ def backup_timeout():
 
 
 ALLOWED_MIME = ('image/png', 'image/jpeg', 'image/webp')
+# 公開課課件可上載嘅副檔名（PDF／PowerPoint／GeoGebra／圖片／壓縮檔／純文字）。
+ALLOWED_DOC_EXT = (
+    'pdf', 'ppt', 'pptx', 'pps', 'ppsx', 'doc', 'docx',
+    'ggb', 'ggt', 'png', 'jpg', 'jpeg', 'webp', 'gif',
+    'zip', 'txt', 'csv', 'xlsx', 'xls',
+)
 EXTENSIONS = {'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp'}
 
 
@@ -171,6 +177,24 @@ class Storage:
         """組出物件 key（套用 R2_PREFIX）。備份檔名由呼叫端決定，方便日後辨識。"""
         path = f'{folder}/{name}'
         return f'{self.prefix}/{path}' if self.prefix else path
+
+    def put_doc(self, folder, data, mime, ext, max_bytes=MAX_OBJECT):
+        """上傳公開課課件（PDF／PPT／GeoGebra 等）：白名單副檔名與 MIME，獨立於圖片上限。"""
+        ext = (ext or '').lower().lstrip('.')
+        if ext not in ALLOWED_DOC_EXT:
+            self.fail(400, '課件格式不支援。')
+        if len(data) > max_bytes:
+            self.fail(400, f'課件過大（上限 {max_bytes // 1024 // 1024} MB）。')
+        key = self._doc_key(folder, ext)
+        try:
+            self._request('PUT', key, data, mime or 'application/octet-stream', timeout=backup_timeout())
+        except StorageError as exc:
+            self.fail(503, f'物件儲存暫時無法使用，課件未保存：{exc}')
+        return key
+
+    def _doc_key(self, folder, ext):
+        name = f'{folder}/{time.strftime("%Y%m")}/{secrets.token_hex(16)}.{ext}'
+        return f'{self.prefix}/{name}' if self.prefix else name
 
     def put_object(self, folder, name, data, mime):
         """上傳非圖片物件（例如備份檔）。

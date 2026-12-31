@@ -35,7 +35,7 @@ import tempfile
 import threading
 import time
 import unicodedata
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl, quote, urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 from urllib.error import URLError, HTTPError
 import gzip
@@ -61,6 +61,20 @@ MAX_FILE = 10 * 1024 * 1024
 #   寧可讓罕見的「前端壓縮失敗 + 原檔超大」收到明確的 413，
 #   也不要讓一次上傳把所有人的連線一起弄斷。
 MAX_PDF = 60 * 1024 * 1024
+# 公開課資源：教師可上載 PPT／PDF／GeoGebra 等課件。
+MAX_OPENCLASS_FILE = 40 * 1024 * 1024
+OPENCLASS_MIMES = (
+    'application/pdf', 'application/vnd.ms-powerpoint',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'application/vnd.openxmlformats-officedocument.presentationml.slideshow',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.geogebra.file', 'application/vnd.geogebra.tool',
+    'image/png', 'image/jpeg', 'image/webp', 'image/gif',
+    'application/zip', 'text/plain', 'text/csv',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.ms-excel', 'application/octet-stream',
+)
 MAX_FIGURE = 2 * 1024 * 1024
 MAX_TEXT = 80_000
 MAX_BODY = 4 * ((MAX_PDF + 2) // 3) + MAX_TEXT * 12 + 10_000
@@ -156,6 +170,7 @@ def query_allowed(path, query):
                 '/app-papers.js', '/app-scoregrid.js', '/app-admin.js',
                 '/app-coins.js', '/app-layout.js', '/app-pdf.js', '/app-plot.js',
                 '/app-campus.js', '/campus.css',
+                '/app-openclass.js', '/openclass.css',
                 '/styles.css', '/styles-enhanced.css', '/mathpath-dashboard-hero.webp',
                 '/mathpath-student-bg-01.webp', '/mathpath-student-bg-02.webp',
                 '/mathpath-student-bg-03.webp', '/mathpath-student-bg-04.webp',
@@ -7003,6 +7018,32 @@ class Application:
                 CREATE TABLE IF NOT EXISTS campus_room_progress (
                     room_id INTEGER PRIMARY KEY REFERENCES campus_rooms(id),
                     state TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL);
+                -- 公開課資源：教師為某日某堂公開課整理嘅網址與課件（PPT／PDF／GeoGebra 等）。
+                CREATE TABLE IF NOT EXISTS openclass_pages (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    teacher_id INTEGER NOT NULL REFERENCES users(id),
+                    title TEXT NOT NULL,
+                    date TEXT NOT NULL DEFAULT '',
+                    session TEXT NOT NULL DEFAULT '',
+                    subject TEXT NOT NULL DEFAULT '',
+                    note TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'draft',
+                    updated_at TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS openclass_items (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    page_id INTEGER NOT NULL REFERENCES openclass_pages(id) ON DELETE CASCADE,
+                    kind TEXT NOT NULL,
+                    label TEXT NOT NULL,
+                    url TEXT NOT NULL DEFAULT '',
+                    file_key TEXT NOT NULL DEFAULT '',
+                    file_name TEXT NOT NULL DEFAULT '',
+                    file_mime TEXT NOT NULL DEFAULT '',
+                    file_size INTEGER NOT NULL DEFAULT 0,
+                    file_data BLOB,
+                    sort INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL);
+                -- 公開課頁面／項目數量少（一位教師通常幾個），全表掃描已足夠；
+                -- 唔加索引，避免新表令 DB 頁數剛好跨過 VACUUM 邊界而檔案變大。
                 CREATE TABLE IF NOT EXISTS competitions (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     title TEXT NOT NULL,
@@ -11959,6 +12000,222 @@ class Application:
             clean = save_topic_tree(db, tree)
         return {'ok': True, 'topicTree': clean, 'topics': list(clean), 'note': note}, headers
 
+    def _dispatch_openclass(self, method, path, body, user, query, headers):
+        """公開課資源：教師為某日某堂公開課整理網址與課件（PPT／PDF／GeoGebra 等）；
+        學生與訪客只可讀已發佈頁面，所有改動只限擁有者教師。"""
+        if not (path == '/api/openclass' or path.startswith('/api/openclass/')):
+            return None
+        is_teacher = bool(user) and user['role'] == 'teacher'
+
+        def clean_text(val, field, max_len, required=True):
+            if not isinstance(val, str):
+                val = '' if val is None else str(val)
+            s = val.strip()
+            if required and not s:
+                fail(400, f'請填寫{field}。')
+            if len(s) > max_len:
+                fail(400, f'{field}不可超過 {max_len} 個字。')
+            return s
+
+        def clean_url(val):
+            s = (val or '').strip()
+            if not s:
+                fail(400, '請填寫網址。')
+            if len(s) > 2000:
+                fail(400, '網址過長。')
+            low = s.lower()
+            if low.startswith('javascript:') or low.startswith('data:') or low.startswith('vbscript:'):
+                fail(400, '網址格式不支援。')
+            if not (low.startswith('http://') or low.startswith('https://')):
+                if not s.startswith('/'):
+                    fail(400, '網址須以 http:// 或 https:// 開頭。')
+            return s
+
+        def clean_date(val):
+            s = (val or '').strip()
+            if s and not re.fullmatch(r'\d{4}-\d{2}-\d{2}', s):
+                fail(400, '日期格式須為 YYYY-MM-DD。')
+            return s
+
+        def page_public(row, items):
+            return {
+                'id': row['id'], 'title': row['title'], 'date': row['date'],
+                'session': row['session'], 'subject': row['subject'], 'note': row['note'],
+                'status': row['status'], 'updatedAt': row['updated_at'],
+                'teacherId': row['teacher_id'], 'items': items,
+            }
+
+        def item_public(row):
+            return {
+                'id': row['id'], 'pageId': row['page_id'], 'kind': row['kind'],
+                'label': row['label'], 'url': row['url'], 'fileName': row['file_name'],
+                'fileMime': row['file_mime'], 'fileSize': row['file_size'],
+                'hasFile': bool(row['file_key']) or bool(row['has_blob']), 'sort': row['sort'],
+            }
+
+        def load_page(db, pid):
+            return db.execute('SELECT * FROM openclass_pages WHERE id=?', (pid,)).fetchone()
+
+        def own_page(db, row):
+            if row is None:
+                fail(404, '找不到此公開課頁面。')
+            if not (self.is_owner(user, db) or row['teacher_id'] == user['id']):
+                fail(403, '此公開課由另一位教師管理。')
+            return row
+
+        def items_of(db, pid):
+            # 唔好 SELECT *：file_data 係 BLOB，列表只讀「有冇檔案」的布林值。
+            return [item_public(r) for r in db.execute(
+                'SELECT id,page_id,kind,label,url,file_key,file_name,file_mime,file_size,'
+                '(file_data IS NOT NULL) AS has_blob,sort FROM openclass_items '
+                'WHERE page_id=? ORDER BY sort, id', (pid,)).fetchall()]
+
+        def now_iso():
+            return datetime.now(timezone.utc).isoformat()
+
+        # ── 讀取 ──
+        if method == 'GET' and path == '/api/openclass':
+            with self.db() as db:
+                if is_teacher:
+                    rows = db.execute(
+                        'SELECT * FROM openclass_pages WHERE teacher_id=? ORDER BY id DESC',
+                        (user['id'],)).fetchall()
+                else:
+                    rows = db.execute(
+                        "SELECT * FROM openclass_pages WHERE status='published' ORDER BY id DESC").fetchall()
+                pages = [page_public(r, items_of(db, r['id'])) for r in rows]
+            return {'ok': True, 'canManage': is_teacher, 'pages': pages}, headers
+
+        # 課件下載由 Handler.handle_route 直接處理（需回傳二進位，非 JSON）。
+        if path.startswith('/api/openclass/file/'):
+            return None
+
+        if method != 'POST':
+            fail(405, '僅支援 GET 與 POST。')
+        body = body if isinstance(body, dict) else {}
+        action = clean_text(body.get('action'), '操作', 30)
+
+        # ── 教師管理 ──
+        if action == 'create_page':
+            self.teacher(user)
+            title = clean_text(body.get('title'), '標題', 120)
+            with self.db() as db:
+                cur = db.execute(
+                    'INSERT INTO openclass_pages(teacher_id,title,date,session,subject,note,status,updated_at) '
+                    'VALUES(?,?,?,?,?,?,?,?)',
+                    (user['id'], title, clean_date(body.get('date')),
+                     clean_text(body.get('session'), '節次', 40, False),
+                     clean_text(body.get('subject'), '科目', 40, False),
+                     clean_text(body.get('note'), '備註', 400, False),
+                     'draft', now_iso()))
+                page = page_public(load_page(db, cur.lastrowid), [])
+            return {'ok': True, 'page': page, 'note': '已建立公開課頁面。'}, headers
+
+        if action in ('update_page', 'publish_page', 'delete_page'):
+            self.teacher(user)
+            pid = number(body.get('id'), '頁面編號', 1, 2 ** 63 - 1, True)
+            with self.db() as db:
+                row = own_page(db, load_page(db, pid))
+                if action == 'delete_page':
+                    for it in db.execute('SELECT id, file_key FROM openclass_items WHERE page_id=?',
+                                         (pid,)).fetchall():
+                        if it['file_key']:
+                            try:
+                                self.storage.delete(it['file_key'])
+                            except Exception:
+                                pass
+                    db.execute('DELETE FROM openclass_items WHERE page_id=?', (pid,))
+                    db.execute('DELETE FROM openclass_pages WHERE id=?', (pid,))
+                    return {'ok': True, 'note': '已刪除公開課頁面。'}, headers
+                if action == 'update_page':
+                    title = clean_text(body.get('title'), '標題', 120)
+                    db.execute('UPDATE openclass_pages SET title=?,date=?,session=?,subject=?,note=?,'
+                               'updated_at=? WHERE id=?',
+                               (title, clean_date(body.get('date')),
+                                clean_text(body.get('session'), '節次', 40, False),
+                                clean_text(body.get('subject'), '科目', 40, False),
+                                clean_text(body.get('note'), '備註', 400, False),
+                                now_iso(), pid))
+                else:
+                    status = body.get('status')
+                    if status not in ('draft', 'published'):
+                        fail(400, '狀態不正確。')
+                    db.execute('UPDATE openclass_pages SET status=?, updated_at=? WHERE id=?',
+                               (status, now_iso(), pid))
+                page = page_public(load_page(db, pid), items_of(db, pid))
+            note = '已發佈公開課頁面，學生可以睇到。' if action == 'publish_page' and status == 'published' \
+                else ('已改為草稿。' if action == 'publish_page' else '已儲存頁面。')
+            return {'ok': True, 'page': page, 'note': note}, headers
+
+        if action == 'add_link':
+            self.teacher(user)
+            pid = number(body.get('pageId'), '頁面編號', 1, 2 ** 63 - 1, True)
+            label = clean_text(body.get('label'), '名稱', 120)
+            url = clean_url(body.get('url'))
+            with self.db() as db:
+                own_page(db, load_page(db, pid))
+                sort = db.execute('SELECT COALESCE(MAX(sort),0)+1 FROM openclass_items WHERE page_id=?',
+                                  (pid,)).fetchone()[0]
+                db.execute('INSERT INTO openclass_items(page_id,kind,label,url,sort,created_at) '
+                           'VALUES(?,?,?,?,?,?)', (pid, 'link', label, url, sort, now_iso()))
+                db.execute('UPDATE openclass_pages SET updated_at=? WHERE id=?', (now_iso(), pid))
+                items = items_of(db, pid)
+            return {'ok': True, 'items': items, 'note': '已加入網址。'}, headers
+
+        if action == 'add_file':
+            self.teacher(user)
+            pid = number(body.get('pageId'), '頁面編號', 1, 2 ** 63 - 1, True)
+            label = clean_text(body.get('label'), '名稱', 120)
+            fname = clean_text(body.get('filename'), '檔名', 200)
+            ext = fname.rsplit('.', 1)[-1].lower() if '.' in fname else ''
+            data, mime = decode_data_url(body.get('file'), OPENCLASS_MIMES, MAX_OPENCLASS_FILE)
+            key, blob = '', data
+            if self.storage.mode == 'r2':
+                key, blob = self.storage.put_doc('openclass', data, mime, ext, MAX_OPENCLASS_FILE), None
+            with self.db() as db:
+                own_page(db, load_page(db, pid))
+                sort = db.execute('SELECT COALESCE(MAX(sort),0)+1 FROM openclass_items WHERE page_id=?',
+                                  (pid,)).fetchone()[0]
+                db.execute('INSERT INTO openclass_items(page_id,kind,label,url,file_key,file_name,'
+                           'file_mime,file_size,file_data,sort,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+                           (pid, 'file', label, '', key, fname, mime, len(data), blob, sort, now_iso()))
+                db.execute('UPDATE openclass_pages SET updated_at=? WHERE id=?', (now_iso(), pid))
+                items = items_of(db, pid)
+            return {'ok': True, 'items': items, 'note': '已上載課件。'}, headers
+
+        if action == 'delete_item':
+            self.teacher(user)
+            iid = number(body.get('id'), '項目編號', 1, 2 ** 63 - 1, True)
+            with self.db() as db:
+                it = db.execute('SELECT * FROM openclass_items WHERE id=?', (iid,)).fetchone()
+                if not it:
+                    fail(404, '找不到此項目。')
+                own_page(db, load_page(db, it['page_id']))
+                if it['file_key']:
+                    try:
+                        self.storage.delete(it['file_key'])
+                    except Exception:
+                        pass
+                db.execute('DELETE FROM openclass_items WHERE id=?', (iid,))
+                items = items_of(db, it['page_id'])
+            return {'ok': True, 'items': items, 'note': '已移除項目。'}, headers
+
+        if action == 'reorder':
+            self.teacher(user)
+            pid = number(body.get('pageId'), '頁面編號', 1, 2 ** 63 - 1, True)
+            ids = body.get('ids')
+            if not isinstance(ids, list) or len(ids) > 200:
+                fail(400, '排序資料不正確。')
+            with self.db() as db:
+                own_page(db, load_page(db, pid))
+                for n, iid in enumerate(ids):
+                    db.execute('UPDATE openclass_items SET sort=? WHERE id=? AND page_id=?',
+                               (n, number(iid, '項目編號', 1, 2 ** 63 - 1, True), pid))
+                items = items_of(db, pid)
+            return {'ok': True, 'items': items, 'note': '已更新排序。'}, headers
+
+        fail(400, '不支援的公開課操作。')
+
     def _dispatch_campus(self, method, path, body, user, query, headers):
         """校園冒險（P3）：師生都可進入；NPC 管理同聊天清除只限教師。"""
         if path != '/api/campus':
@@ -12843,6 +13100,11 @@ class Application:
         if hit is not None:
             return hit
 
+        # 公開課資源：已發佈頁面連訪客都可以睇，所以要在「必須登入」之前分派。
+        hit = self._dispatch_openclass(method, path, body, user, query, headers)
+        if hit is not None:
+            return hit
+
         if user is None:
             fail(401, '請先登入。')
         homework_result = self.homework.dispatch(method, path, body, user, query)
@@ -13371,6 +13633,27 @@ class Handler(BaseHTTPRequestHandler):
                     body = self.read_json()
             app = self.server.app
             user, token_hash = app.current_user(self.headers.get('Cookie'))
+            openclass_file = re.fullmatch(r'/api/openclass/file/([1-9]\d{0,17})', path)
+            if self.command == 'GET' and openclass_file:
+                with app.db() as db:
+                    item = db.execute('SELECT * FROM openclass_items WHERE id=?',
+                                      (int(openclass_file[1]),)).fetchone()
+                    if not item or not (item['file_key'] or item['file_data'] is not None):
+                        fail(404, '找不到此課件。')
+                    page = db.execute('SELECT * FROM openclass_pages WHERE id=?',
+                                      (item['page_id'],)).fetchone()
+                    if page is None or (page['status'] != 'published' and not (
+                            user and user['role'] == 'teacher' and page['teacher_id'] == user['id'])):
+                        fail(404, '找不到此課件。')
+                if item['file_key']:
+                    data, mime = app.storage.get(item['file_key'])
+                else:
+                    data, mime = item['file_data'], item['file_mime']
+                name = item['file_name'] or 'file'
+                disp = "attachment; filename*=UTF-8''" + quote(name)
+                self.respond(200, data, {'Content-Disposition': disp},
+                             mime or item['file_mime'] or 'application/octet-stream')
+                return
             image_route = re.fullmatch(r'/api/attempts/([1-9]\d{0,17})/image', path)
             if self.command == 'GET' and image_route:
                 if user is None:
@@ -13461,6 +13744,8 @@ class Handler(BaseHTTPRequestHandler):
                       '/app-layout.js': ('app-layout.js', 'text/javascript; charset=utf-8'),
                       '/app-plot.js': ('app-plot.js', 'text/javascript; charset=utf-8'),
                       '/app-campus.js': ('app-campus.js', 'text/javascript; charset=utf-8'),
+                      '/app-openclass.js': ('app-openclass.js', 'text/javascript; charset=utf-8'),
+                      '/openclass.css': ('openclass.css', 'text/css; charset=utf-8'),
                       '/campus.css': ('campus.css', 'text/css; charset=utf-8'),
                       '/sw.js': ('sw.js', 'text/javascript; charset=utf-8'),
                       '/app-pdf.js': ('app-pdf.js', 'text/javascript; charset=utf-8'),
