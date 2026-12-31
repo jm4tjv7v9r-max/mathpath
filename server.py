@@ -12185,9 +12185,10 @@ class Application:
                 if not it:
                     fail(404, '找不到此項目。')
                 own_page(db, load_page(db, it['page_id']))
-                is_html = (it['file_name'] or '').lower().endswith(('.html', '.htm'))
-                if it['kind'] != 'link' and not (it['kind'] == 'file' and is_html):
-                    fail(400, '只有網址或 HTML 檔可以設定直接展示。')
+                is_embeddable_file = it['kind'] == 'file' and (it['file_name'] or '').lower().endswith(
+                    ('.html', '.htm', '.pdf'))
+                if it['kind'] != 'link' and not is_embeddable_file:
+                    fail(400, '只有網址、HTML 或 PDF 檔可以設定直接展示。')
                 db.execute('UPDATE openclass_items SET embed=? WHERE id=?', (embed, iid))
                 db.execute('UPDATE openclass_pages SET updated_at=? WHERE id=?', (now_iso(), it['page_id']))
                 items = items_of(db, it['page_id'])
@@ -12201,10 +12202,11 @@ class Application:
             ext = fname.rsplit('.', 1)[-1].lower() if '.' in fname else ''
             data, mime = decode_data_url(body.get('file'), OPENCLASS_MIMES, MAX_OPENCLASS_FILE)
             is_html = ext in ('html', 'htm')
+            is_pdf = ext == 'pdf'
             if is_html:
                 mime = 'text/html'
-            # HTML 檔預設直接展示（嵌入頁面）；其他課件維持普通下載連結。
-            embed = 1 if is_html else 0
+            # HTML 與 PDF 預設直接展示（嵌入頁面）；其他課件維持普通下載連結。
+            embed = 1 if (is_html or is_pdf) else 0
             key, blob = '', data
             if self.storage.mode == 'r2':
                 key, blob = self.storage.put_doc('openclass', data, mime, ext, MAX_OPENCLASS_FILE), None
@@ -12217,7 +12219,9 @@ class Application:
                            (pid, 'file', label, '', embed, key, fname, mime, len(data), blob, sort, now_iso()))
                 db.execute('UPDATE openclass_pages SET updated_at=? WHERE id=?', (now_iso(), pid))
                 items = items_of(db, pid)
-            return {'ok': True, 'items': items, 'note': '已上載 HTML 網頁，會直接展示喺頁面。' if is_html else '已上載課件。'}, headers
+            note = ('已上載 HTML 網頁，會直接展示喺頁面。' if is_html else
+                    ('已上載 PDF 課件，會直接展示喺頁面。' if is_pdf else '已上載課件。'))
+            return {'ok': True, 'items': items, 'note': note}, headers
 
         if action == 'delete_item':
             self.teacher(user)
@@ -13698,19 +13702,29 @@ class Handler(BaseHTTPRequestHandler):
                     data, mime = item['file_data'], item['file_mime']
                 name = item['file_name'] or 'file'
                 is_html = name.lower().endswith(('.html', '.htm')) or (item['file_mime'] or '').lower() == 'text/html'
+                is_pdf = name.lower().endswith('.pdf') or (item['file_mime'] or '').lower() == 'application/pdf'
                 want_inline = dict(parse_qsl(parsed.query)).get('inline') == '1'
-                if is_html and want_inline:
-                    # 上載嘅 HTML 同我哋同源：用 CSP sandbox（刻意唔加 allow-same-origin）令佢變成
-                    # opaque origin——入面嘅 script 照跑，但攞唔到我哋嘅 cookie／storage／parent DOM；
-                    # 同時 X-Frame-Options 放寬成 SAMEORIGIN，先可以喺自己頁面嘅 iframe 內展示。
-                    self.respond(200, data, {'Content-Disposition': 'inline'},
-                                 'text/html; charset=utf-8', security={
-                                     'X-Frame-Options': 'SAMEORIGIN',
-                                     'Content-Security-Policy': (
-                                         'sandbox allow-scripts allow-popups allow-forms '
-                                         "allow-modals allow-downloads; frame-ancestors 'self'"),
-                                     'Content-Security-Policy-Report-Only': None,
-                                 })
+                if want_inline and (is_html or is_pdf):
+                    if is_html:
+                        # 上載嘅 HTML 同我哋同源：用 CSP sandbox（刻意唔加 allow-same-origin）令佢變成
+                        # opaque origin——入面嘅 script 照跑，但攞唔到我哋嘅 cookie／storage／parent DOM；
+                        # 同時 X-Frame-Options 放寬成 SAMEORIGIN，先可以喺自己頁面嘅 iframe 內展示。
+                        self.respond(200, data, {'Content-Disposition': 'inline'},
+                                     'text/html; charset=utf-8', security={
+                                         'X-Frame-Options': 'SAMEORIGIN',
+                                         'Content-Security-Policy': (
+                                             'sandbox allow-scripts allow-popups allow-forms '
+                                             "allow-modals allow-downloads; frame-ancestors 'self'"),
+                                         'Content-Security-Policy-Report-Only': None,
+                                     })
+                    else:
+                        # PDF 用瀏覽器內建檢視器：唔加 CSP sandbox（會阻擋 PDF viewer），
+                        # 只放寬 X-Frame-Options 令自己頁面可以 iframe 嵌入。
+                        self.respond(200, data, {'Content-Disposition': 'inline'},
+                                     'application/pdf', security={
+                                         'X-Frame-Options': 'SAMEORIGIN',
+                                         'Content-Security-Policy-Report-Only': None,
+                                     })
                     return
                 disp = "attachment; filename*=UTF-8''" + quote(name)
                 self.respond(200, data, {'Content-Disposition': disp},

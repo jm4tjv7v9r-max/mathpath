@@ -30,18 +30,27 @@ function ocKindLabel(item){
 function ocIsHtml(it){
   return it.kind==='file'&&/\.html?$/i.test(it.fileName||'');
 }
+function ocIsPdf(it){
+  return it.kind==='file'&&/\.pdf$/i.test(it.fileName||'');
+}
 function ocItemHtml(it,canManage){
-  // 網址勾選「直接展示」或上載 HTML 檔：用 iframe 嵌入喺頁面，課堂上唔使跳出去。
-  const isHtml=ocIsHtml(it);
-  if((it.kind==='link'||isHtml)&&it.embed){
+  // 網址勾選「直接展示」、上載 HTML 或 PDF 檔：用 iframe 嵌入喺頁面，課堂上唔使跳出去。
+  const isHtml=ocIsHtml(it),isPdf=ocIsPdf(it);
+  if((it.kind==='link'||isHtml||isPdf)&&it.embed){
     // 上載嘅 HTML 同本站同源：sandbox 刻意唔加 allow-same-origin（伺服器亦加 CSP sandbox），
     // 令佢入面嘅 script 照跑但攞唔到我哋嘅 cookie／登入狀態。
-    const src=isHtml?('/api/openclass/file/'+it.id+'?inline=1'):it.url;
-    const sandbox=isHtml?'allow-scripts allow-popups allow-forms allow-modals allow-downloads'
-                        :'allow-scripts allow-same-origin allow-popups allow-forms allow-presentation allow-downloads';
+    // PDF 用瀏覽器內建檢視器，唔加 sandbox（sandbox 會令 Chrome 唔渲染 PDF）。
+    const src=(isHtml||isPdf)?('/api/openclass/file/'+it.id+'?inline=1'):it.url;
+    const sandboxAttr=isPdf?'':' sandbox="'+(isHtml
+      ?'allow-scripts allow-popups allow-forms allow-modals allow-downloads'
+      :'allow-scripts allow-same-origin allow-popups allow-forms allow-presentation allow-downloads')+'"';
+    const kindText=isHtml?'HTML 網頁':(isPdf?'PDF':'網頁');
+    const hint=isPdf?'PDF 直接喺頁面顯示；如果畫面空白或手機睇唔到，請按標題在新視窗開啟。'
+      :(isHtml?'HTML 檔直接喺頁面顯示；如果畫面空白，請按標題在新視窗開啟。'
+              :'如果畫面空白，表示該網站唔允許被嵌入；請按標題在新視窗開啟。');
     return `<li class="oc-item oc-embed-item" data-oc-item="${it.id}">
       <div class="oc-item-head">
-        <span class="oc-kind ${isHtml?'oc-kind-file':'oc-kind-link'}">${isHtml?'HTML 網頁':'網頁'}</span>
+        <span class="oc-kind ${isHtml||isPdf?'oc-kind-file':'oc-kind-link'}">${kindText}</span>
         <a class="oc-link" href="${esc(src)}" target="_blank" rel="noopener noreferrer">${esc(it.label)}<span class="oc-ext">↗</span></a>
         <button type="button" class="oc-btn" data-oc-full="${it.id}" title="放大至全螢幕">全螢幕</button>
         ${canManage?`<button type="button" class="oc-btn" data-oc-embed="${it.id}" data-oc-embed-val="0">取消展示</button>`:''}
@@ -49,9 +58,9 @@ function ocItemHtml(it,canManage){
       </div>
       <div class="oc-embed-wrap" data-oc-wrap="${it.id}">
         <iframe class="oc-embed" src="${esc(src)}" title="${esc(it.label)}" loading="lazy"
-          referrerpolicy="no-referrer" allowfullscreen sandbox="${sandbox}"></iframe>
+          referrerpolicy="no-referrer" allowfullscreen${sandboxAttr}></iframe>
       </div>
-      <p class="oc-embed-hint">${isHtml?'HTML 檔直接喺頁面顯示；如果畫面空白，請按標題在新視窗開啟。':'如果畫面空白，表示該網站唔允許被嵌入；請按標題在新視窗開啟。'}</p>
+      <p class="oc-embed-hint">${hint}</p>
     </li>`;
   }
   const kind=ocKindLabel(it);
@@ -61,7 +70,7 @@ function ocItemHtml(it,canManage){
     <span class="oc-kind oc-kind-${esc(it.kind)}">${esc(kind)}</span>
     <a class="oc-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(it.label)}<span class="oc-ext">${ext}</span></a>
     ${it.kind==='file'&&it.fileSize?`<span class="oc-size">${esc(ocFormatSize(it.fileSize))}</span>`:''}
-    ${canManage&&(it.kind==='link'||isHtml)?`<button type="button" class="oc-btn" data-oc-embed="${it.id}" data-oc-embed-val="1">直接展示</button>`:''}
+    ${canManage&&(it.kind==='link'||isHtml||isPdf)?`<button type="button" class="oc-btn" data-oc-embed="${it.id}" data-oc-embed-val="1">直接展示</button>`:''}
     ${canManage?`<button type="button" class="oc-del" data-oc-del="${it.id}" aria-label="移除">移除</button>`:''}
   </li>`;
 }
@@ -177,7 +186,7 @@ async function openClassEdit(pageId){
         <input id="oc-file" type="file" accept=".pdf,.ppt,.pptx,.pps,.ppsx,.doc,.docx,.ggb,.ggt,.png,.jpg,.jpeg,.webp,.gif,.zip,.txt,.csv,.xlsx,.xls,.html,.htm">
         <button type="button" id="oc-add-file">上載</button>
       </div>
-      <p class="field-hint" id="oc-hint">支援 PDF、PowerPoint、Word、GeoGebra、圖片、HTML 網頁（.html／.htm）、壓縮檔、文字檔；單檔上限 40 MB。HTML 檔上載後會自動直接展示喺頁面；加入網址時勾選「直接展示網頁」亦會將網址嵌入頁面（例如 GeoGebra、Desmos、YouTube、Google 簡報）；如網站唔允許嵌入，仍可按連結在新視窗開啟。</p>
+      <p class="field-hint" id="oc-hint">支援 PDF、PowerPoint、Word、GeoGebra、圖片、HTML 網頁（.html／.htm）、壓縮檔、文字檔；單檔上限 40 MB。HTML 與 PDF 檔上載後會自動直接展示喺頁面；加入網址時勾選「直接展示網頁」亦會將網址嵌入頁面（例如 GeoGebra、Desmos、YouTube、Google 簡報）；如網站唔允許嵌入，仍可按連結在新視窗開啟。</p>
     </div>
     <div class="oc-editor-actions"><button type="button" id="oc-save" class="primary">${isNew?'建立頁面':'儲存頁面'}</button>
       <button type="button" class="secondary" id="oc-close">關閉</button></div>

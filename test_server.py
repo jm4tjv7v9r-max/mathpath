@@ -3232,12 +3232,14 @@ class APITests(unittest.TestCase):
         _, r, _ = self.request('GET', '/api/openclass', cookie=self.student, expect=200)
         self.assertTrue(r['pages'][0]['items'][0]['embed'])
         self.assertFalse(r['pages'][0]['items'][1]['embed'])
-        # 檔案項目唔可以設嵌入
+        # 非 HTML／PDF 檔（例如純文字）唔可以設嵌入
         _, r, _ = self.request('POST', '/api/openclass',
-                               {'action': 'add_file', 'pageId': pid, 'label': '講義',
-                                'filename': '講義.pdf', 'file': pdf_url([])},
+                               {'action': 'add_file', 'pageId': pid, 'label': '筆記',
+                                'filename': '筆記.txt',
+                                'file': 'data:text/plain;base64,' + base64.b64encode('hello'.encode()).decode()},
                                cookie=self.teacher, expect=200)
         fid = r['items'][2]['id']
+        self.assertFalse(r['items'][2]['embed'])
         self.request('POST', '/api/openclass',
                      {'action': 'set_embed', 'id': fid, 'embed': True},
                      cookie=self.teacher, expect=400)
@@ -3258,15 +3260,30 @@ class APITests(unittest.TestCase):
         self.assertEqual(html_item['kind'], 'file')
         self.assertEqual(html_item['fileMime'], 'text/html')
         self.assertTrue(html_item['embed'], 'HTML 檔上載後應預設直接展示')
-        # 非 HTML 檔維持普通下載，唔可以設 embed
+        # PDF 亦自動直接展示，可切換；純文字等唔可以
         _, r, _ = self.request('POST', '/api/openclass',
                                {'action': 'add_file', 'pageId': pid, 'label': '講義',
                                 'filename': '講義.pdf', 'file': pdf_url([])},
                                cookie=self.teacher, expect=200)
         pdf_item = r['items'][1]
-        self.assertFalse(pdf_item['embed'])
+        self.assertTrue(pdf_item['embed'], 'PDF 檔上載後應預設直接展示')
+        _, r, _ = self.request('POST', '/api/openclass',
+                               {'action': 'set_embed', 'id': pdf_item['id'], 'embed': False},
+                               cookie=self.teacher, expect=200)
+        self.assertFalse(r['items'][1]['embed'])
+        _, r, _ = self.request('POST', '/api/openclass',
+                               {'action': 'set_embed', 'id': pdf_item['id'], 'embed': True},
+                               cookie=self.teacher, expect=200)
+        self.assertTrue(r['items'][1]['embed'])
+        _, r, _ = self.request('POST', '/api/openclass',
+                               {'action': 'add_file', 'pageId': pid, 'label': '筆記',
+                                'filename': '筆記.txt',
+                                'file': 'data:text/plain;base64,' + base64.b64encode('hello'.encode()).decode()},
+                               cookie=self.teacher, expect=200)
+        txt_item = r['items'][2]
+        self.assertFalse(txt_item['embed'])
         self.request('POST', '/api/openclass',
-                     {'action': 'set_embed', 'id': pdf_item['id'], 'embed': True},
+                     {'action': 'set_embed', 'id': txt_item['id'], 'embed': True},
                      cookie=self.teacher, expect=400)
         # HTML 檔可切換直接展示
         _, r, _ = self.request('POST', '/api/openclass',
@@ -3295,10 +3312,20 @@ class APITests(unittest.TestCase):
         self.assertIn('allow-scripts', csp)
         self.assertNotIn('allow-same-origin', csp)
         self.assertIn("frame-ancestors 'self'", csp)
-        # 唔帶 inline（或非 HTML 檔）仍舊係附件下載
+        # 唔帶 inline（或非 HTML／PDF 檔）仍舊係附件下載
         _, _, headers = self.request('GET', '/api/openclass/file/%d' % html_item['id'], expect=200)
         self.assertTrue(headers['Content-Disposition'].startswith('attachment'))
-        _, _, headers = self.request('GET', '/api/openclass/file/%d?inline=1' % pdf_item['id'], expect=200)
+        _, _, headers = self.request('GET', '/api/openclass/file/%d?inline=1' % txt_item['id'], expect=200)
+        self.assertTrue(headers['Content-Disposition'].startswith('attachment'))
+        # PDF inline 預覽：application/pdf + inline + SAMEORIGIN，唔加 CSP sandbox（否則瀏覽器唔渲染 PDF）
+        status, body, headers = self.request('GET', '/api/openclass/file/%d?inline=1' % pdf_item['id'],
+                                             expect=200)
+        self.assertTrue(body.startswith(b'%PDF'))
+        self.assertTrue(headers['Content-Type'].startswith('application/pdf'))
+        self.assertIn('inline', headers['Content-Disposition'])
+        self.assertEqual(headers.get('X-Frame-Options'), 'SAMEORIGIN')
+        self.assertNotIn('Content-Security-Policy', headers)
+        _, _, headers = self.request('GET', '/api/openclass/file/%d' % pdf_item['id'], expect=200)
         self.assertTrue(headers['Content-Disposition'].startswith('attachment'))
 
 class AIFailureTests(unittest.TestCase):
