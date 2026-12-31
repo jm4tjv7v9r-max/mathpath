@@ -3194,6 +3194,54 @@ class APITests(unittest.TestCase):
         status, body, headers = self.request('GET', '/api/openclass/file/%d' % fid, expect=200)
         self.assertTrue(body.startswith(b'%PDF'))
 
+    def test_openclass_embed_webpage_flag(self):
+        """公開課網址可設為直接展示（嵌入）：add_link embed、set_embed 切換、權限；檔案不可嵌入。"""
+        _, r, _ = self.request('POST', '/api/openclass',
+                               {'action': 'create_page', 'title': '嵌入公開課'},
+                               cookie=self.teacher, expect=200)
+        pid = r['page']['id']
+        _, r, _ = self.request('POST', '/api/openclass',
+                               {'action': 'add_link', 'pageId': pid, 'label': 'GeoGebra',
+                                'url': 'https://www.geogebra.org/calculator', 'embed': True},
+                               cookie=self.teacher, expect=200)
+        item = r['items'][0]
+        self.assertTrue(item['embed'])
+        # 預設唔嵌入（普通連結）
+        _, r, _ = self.request('POST', '/api/openclass',
+                               {'action': 'add_link', 'pageId': pid, 'label': '普通連結',
+                                'url': 'https://example.com'},
+                               cookie=self.teacher, expect=200)
+        self.assertFalse(r['items'][1]['embed'])
+        # 切換嵌入
+        _, r, _ = self.request('POST', '/api/openclass',
+                               {'action': 'set_embed', 'id': item['id'], 'embed': False},
+                               cookie=self.teacher, expect=200)
+        self.assertFalse(r['items'][0]['embed'])
+        _, r, _ = self.request('POST', '/api/openclass',
+                               {'action': 'set_embed', 'id': item['id'], 'embed': True},
+                               cookie=self.teacher, expect=200)
+        self.assertTrue(r['items'][0]['embed'])
+        # 學生唔可以切換
+        self.request('POST', '/api/openclass',
+                     {'action': 'set_embed', 'id': item['id'], 'embed': False},
+                     cookie=self.student, expect=403)
+        # 發佈後學生讀到 embed 標記
+        self.request('POST', '/api/openclass',
+                     {'action': 'publish_page', 'id': pid, 'status': 'published'},
+                     cookie=self.teacher, expect=200)
+        _, r, _ = self.request('GET', '/api/openclass', cookie=self.student, expect=200)
+        self.assertTrue(r['pages'][0]['items'][0]['embed'])
+        self.assertFalse(r['pages'][0]['items'][1]['embed'])
+        # 檔案項目唔可以設嵌入
+        _, r, _ = self.request('POST', '/api/openclass',
+                               {'action': 'add_file', 'pageId': pid, 'label': '講義',
+                                'filename': '講義.pdf', 'file': pdf_url([])},
+                               cookie=self.teacher, expect=200)
+        fid = r['items'][2]['id']
+        self.request('POST', '/api/openclass',
+                     {'action': 'set_embed', 'id': fid, 'embed': True},
+                     cookie=self.teacher, expect=400)
+
 class AIFailureTests(unittest.TestCase):
     """AI 連線／回應異常時的診斷訊息與救援行為。"""
 
@@ -4477,14 +4525,23 @@ class PureTests(unittest.TestCase):
                     name TEXT NOT NULL, hair TEXT NOT NULL DEFAULT 'long',
                     hair_color TEXT NOT NULL DEFAULT 'dark', bottom TEXT NOT NULL DEFAULT 'skirt',
                     bag TEXT NOT NULL DEFAULT 'navy', updated_at TEXT NOT NULL);
+                ALTER TABLE openclass_items RENAME TO openclass_items_old;
+                CREATE TABLE openclass_items (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    page_id INTEGER NOT NULL REFERENCES openclass_pages(id) ON DELETE CASCADE,
+                    kind TEXT NOT NULL, label TEXT NOT NULL, url TEXT NOT NULL DEFAULT '',
+                    file_key TEXT NOT NULL DEFAULT '', file_name TEXT NOT NULL DEFAULT '',
+                    file_mime TEXT NOT NULL DEFAULT '', file_size INTEGER NOT NULL DEFAULT 0,
+                    file_data BLOB, sort INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
                 DROP TABLE campus_chat_old;
                 DROP TABLE campus_presence_old;
                 DROP TABLE campus_characters_old;
+                DROP TABLE openclass_items_old;
             ''')
             con.commit()
             con.close()
             for name, col in (('campus_chat', 'room'), ('campus_presence', 'walking'),
-                             ('campus_characters', 'sprite')):
+                             ('campus_characters', 'sprite'), ('openclass_items', 'embed')):
                 cols = {r[1] for r in sqlite3.connect(path).execute(f'PRAGMA table_info({name})')}
                 self.assertNotIn(col, cols, f'{name} 應該缺 {col} 欄以模擬舊 DB')
             # 重新初始化（等同 Render 重啟時撞到舊 DB）必須成功。
@@ -4493,7 +4550,7 @@ class PureTests(unittest.TestCase):
             self.assertFalse(app2.init_error, f'舊校園 DB 初始化失敗：{app2.init_error}')
             con2 = sqlite3.connect(path)
             for name, col in (('campus_chat', 'room'), ('campus_presence', 'walking'),
-                              ('campus_characters', 'sprite')):
+                              ('campus_characters', 'sprite'), ('openclass_items', 'embed')):
                 cols = {r[1] for r in con2.execute(f'PRAGMA table_info({name})')}
                 self.assertIn(col, cols, f'{name} 應已補 {col} 欄')
             con2.close()

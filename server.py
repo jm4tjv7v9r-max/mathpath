@@ -751,6 +751,15 @@ def campus_preflight_columns(db):
                 db.execute('ALTER TABLE campus_characters ADD COLUMN sprite INTEGER NOT NULL DEFAULT 0')
     except sqlite3.Error:
         pass
+    try:
+        # 公開課網址「直接展示（嵌入）」開關：舊 DB 未有 embed 欄時補上，預設 0（普通連結）。
+        t = db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='openclass_items'").fetchone()
+        if t:
+            cols = {r['name'] for r in db.execute('PRAGMA table_info(openclass_items)').fetchall()}
+            if 'embed' not in cols:
+                db.execute('ALTER TABLE openclass_items ADD COLUMN embed INTEGER NOT NULL DEFAULT 0')
+    except sqlite3.Error:
+        pass
 
 
 def campus_room_empty():
@@ -7035,6 +7044,7 @@ class Application:
                     kind TEXT NOT NULL,
                     label TEXT NOT NULL,
                     url TEXT NOT NULL DEFAULT '',
+                    embed INTEGER NOT NULL DEFAULT 0,
                     file_key TEXT NOT NULL DEFAULT '',
                     file_name TEXT NOT NULL DEFAULT '',
                     file_mime TEXT NOT NULL DEFAULT '',
@@ -12051,6 +12061,7 @@ class Application:
                 'label': row['label'], 'url': row['url'], 'fileName': row['file_name'],
                 'fileMime': row['file_mime'], 'fileSize': row['file_size'],
                 'hasFile': bool(row['file_key']) or bool(row['has_blob']), 'sort': row['sort'],
+                'embed': bool(row['embed']),
             }
 
         def load_page(db, pid):
@@ -12066,7 +12077,7 @@ class Application:
         def items_of(db, pid):
             # 唔好 SELECT *：file_data 係 BLOB，列表只讀「有冇檔案」的布林值。
             return [item_public(r) for r in db.execute(
-                'SELECT id,page_id,kind,label,url,file_key,file_name,file_mime,file_size,'
+                'SELECT id,page_id,kind,label,url,embed,file_key,file_name,file_mime,file_size,'
                 '(file_data IS NOT NULL) AS has_blob,sort FROM openclass_items '
                 'WHERE page_id=? ORDER BY sort, id', (pid,)).fetchall()]
 
@@ -12152,15 +12163,32 @@ class Application:
             pid = number(body.get('pageId'), '頁面編號', 1, 2 ** 63 - 1, True)
             label = clean_text(body.get('label'), '名稱', 120)
             url = clean_url(body.get('url'))
+            embed = 1 if body.get('embed') in (True, 1, '1', 'true', 'on') else 0
             with self.db() as db:
                 own_page(db, load_page(db, pid))
                 sort = db.execute('SELECT COALESCE(MAX(sort),0)+1 FROM openclass_items WHERE page_id=?',
                                   (pid,)).fetchone()[0]
-                db.execute('INSERT INTO openclass_items(page_id,kind,label,url,sort,created_at) '
-                           'VALUES(?,?,?,?,?,?)', (pid, 'link', label, url, sort, now_iso()))
+                db.execute('INSERT INTO openclass_items(page_id,kind,label,url,embed,sort,created_at) '
+                           'VALUES(?,?,?,?,?,?,?)', (pid, 'link', label, url, embed, sort, now_iso()))
                 db.execute('UPDATE openclass_pages SET updated_at=? WHERE id=?', (now_iso(), pid))
                 items = items_of(db, pid)
-            return {'ok': True, 'items': items, 'note': '已加入網址。'}, headers
+            return {'ok': True, 'items': items, 'note': '已加入網址（會直接展示喺頁面）。' if embed else '已加入網址。'}, headers
+
+        if action == 'set_embed':
+            self.teacher(user)
+            iid = number(body.get('id'), '項目編號', 1, 2 ** 63 - 1, True)
+            embed = 1 if body.get('embed') in (True, 1, '1', 'true', 'on') else 0
+            with self.db() as db:
+                it = db.execute('SELECT * FROM openclass_items WHERE id=?', (iid,)).fetchone()
+                if not it:
+                    fail(404, '找不到此項目。')
+                own_page(db, load_page(db, it['page_id']))
+                if it['kind'] != 'link':
+                    fail(400, '只有網址可以設定直接展示。')
+                db.execute('UPDATE openclass_items SET embed=? WHERE id=?', (embed, iid))
+                db.execute('UPDATE openclass_pages SET updated_at=? WHERE id=?', (now_iso(), it['page_id']))
+                items = items_of(db, it['page_id'])
+            return {'ok': True, 'items': items, 'note': '已設為直接展示。' if embed else '已改為普通連結。'}, headers
 
         if action == 'add_file':
             self.teacher(user)
@@ -13298,7 +13326,7 @@ class Handler(BaseHTTPRequestHandler):
          "default-src 'self'; script-src 'self' 'unsafe-inline'; "
          "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
          "font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; "
-         "object-src 'none'; base-uri 'none'; form-action 'self'; "
+         "frame-src https: http: 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; "
          "frame-ancestors 'none'"),
     )
 

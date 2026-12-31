@@ -5,7 +5,7 @@
 function openClassCss(){
   if(document.querySelector('link[data-openclass-css]'))return;
   const l=document.createElement('link');
-  l.rel='stylesheet';l.href='/openclass.css?v=1';l.dataset.openclassCss='1';
+  l.rel='stylesheet';l.href='/openclass.css?v=2';l.dataset.openclassCss='1';
   document.head.appendChild(l);
 }
 
@@ -27,6 +27,24 @@ function ocKindLabel(item){
   return '檔案';
 }
 function ocItemHtml(it,canManage){
+  // 網址勾選「直接展示」：用 iframe 嵌入喺頁面，課堂上唔使跳出去。
+  if(it.kind==='link'&&it.embed){
+    return `<li class="oc-item oc-embed-item" data-oc-item="${it.id}">
+      <div class="oc-item-head">
+        <span class="oc-kind oc-kind-link">網頁</span>
+        <a class="oc-link" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.label)}<span class="oc-ext">↗</span></a>
+        <button type="button" class="oc-btn" data-oc-full="${it.id}" title="放大至全螢幕">全螢幕</button>
+        ${canManage?`<button type="button" class="oc-btn" data-oc-embed="${it.id}" data-oc-embed-val="0">取消展示</button>`:''}
+        ${canManage?`<button type="button" class="oc-del" data-oc-del="${it.id}" aria-label="移除">移除</button>`:''}
+      </div>
+      <div class="oc-embed-wrap" data-oc-wrap="${it.id}">
+        <iframe class="oc-embed" src="${esc(it.url)}" title="${esc(it.label)}" loading="lazy"
+          referrerpolicy="no-referrer" allowfullscreen
+          sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation allow-downloads"></iframe>
+      </div>
+      <p class="oc-embed-hint">如果畫面空白，表示該網站唔允許被嵌入；請按標題在新視窗開啟。</p>
+    </li>`;
+  }
   const kind=ocKindLabel(it);
   const href=it.kind==='link'?it.url:'/api/openclass/file/'+it.id;
   const ext=it.kind==='link'?'↗':'↓';
@@ -34,6 +52,7 @@ function ocItemHtml(it,canManage){
     <span class="oc-kind oc-kind-${esc(it.kind)}">${esc(kind)}</span>
     <a class="oc-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(it.label)}<span class="oc-ext">${ext}</span></a>
     ${it.kind==='file'&&it.fileSize?`<span class="oc-size">${esc(ocFormatSize(it.fileSize))}</span>`:''}
+    ${canManage&&it.kind==='link'?`<button type="button" class="oc-btn" data-oc-embed="${it.id}" data-oc-embed-val="1">直接展示</button>`:''}
     ${canManage?`<button type="button" class="oc-del" data-oc-del="${it.id}" aria-label="移除">移除</button>`:''}
   </li>`;
 }
@@ -62,8 +81,8 @@ async function openClassPage(){
   page='openclass';shell();openClassCss();
   const canManage=!!(S.user&&S.user.role==='teacher');
   $('#main').innerHTML=`<div class="fade-in">${heading('OPEN CLASS','公開課資源',
-    canManage?'建立公開課頁面，加入網址（PPT／GeoGebra／PDF 連結）或直接上載課件；發佈後學生即可睇到。'
-             :'老師為公開課整理嘅網址與課件，點擊即可打開或下載。')}
+    canManage?'建立公開課頁面，加入網址（可勾選「直接展示網頁」嵌入頁面）或直接上載課件；發佈後學生即可睇到。'
+             :'老師為公開課整理嘅網址與課件，嵌入嘅網頁可直接喺頁面睇到，亦可點擊打開或下載。')}
     <section class="panel panel-pad"><p class="small-text">載入中…</p></section></div>`;
   let data;
   try{data=await api('/api/openclass');}
@@ -75,8 +94,8 @@ async function openClassPage(){
   const pages=data.pages||[];
   const manage=data.canManage||canManage;
   $('#main').innerHTML=`<div class="fade-in">${heading('OPEN CLASS','公開課資源',
-    manage?'建立公開課頁面，加入網址或直接上載課件；發佈後學生即可睇到。'
-          :'老師為公開課整理嘅網址與課件，點擊即可打開或下載。',
+    manage?'建立公開課頁面，加入網址（可勾選「直接展示網頁」）或直接上載課件；發佈後學生即可睇到。'
+          :'老師為公開課整理嘅網址與課件，嵌入嘅網頁可直接喺頁面睇到，亦可點擊打開或下載。',
     manage?'<button type="button" class="primary" id="oc-new">＋ 新增公開課頁面</button>':'')}
     <div class="oc-list" id="oc-list">${pages.length?pages.map(p=>ocPageHtml(p,manage)).join('')
       :`<div class="empty"><h3>${manage?'未有公開課頁面':'暫時未有已發佈的公開課'}</h3>
@@ -94,6 +113,19 @@ function bindOpenClassList(){
     catch(err){toast(err.message);}
   });
   $$('#oc-list [data-oc-edit]').forEach(b=>b.onclick=()=>openClassEdit(Number(b.dataset.ocEdit)));
+  $$('#oc-list [data-oc-embed]').forEach(b=>b.onclick=async()=>{
+    const id=Number(b.dataset.ocEmbed),embed=b.dataset.ocEmbedVal==='1';
+    b.disabled=true;
+    try{const r=await api('/api/openclass',{action:'set_embed',id,embed});toast(r.note||'已更新。');openClassPage();}
+    catch(err){toast(err.message);b.disabled=false;}
+  });
+  $$('#oc-list [data-oc-full]').forEach(b=>b.onclick=()=>{
+    const wrap=document.querySelector(`[data-oc-wrap="${b.dataset.ocFull}"]`);
+    if(!wrap)return;
+    const fn=wrap.requestFullscreen||wrap.webkitRequestFullscreen;
+    if(fn){try{fn.call(wrap);}catch(err){toast('無法進入全螢幕。');}}
+    else toast('此瀏覽器唔支援全螢幕。');
+  });
   $$('#oc-list [data-oc-pub]').forEach(b=>b.onclick=async()=>{
     const id=Number(b.dataset.ocPub),status=b.dataset.ocStatus;
     try{const r=await api('/api/openclass',{action:'publish_page',id,status});toast(r.note||'已更新。');openClassPage();}
@@ -127,6 +159,7 @@ async function openClassEdit(pageId){
       <div class="oc-form-row">
         <input id="oc-link-label" maxlength="120" placeholder="名稱（例如 GeoGebra 互動）">
         <input id="oc-link-url" maxlength="2000" placeholder="https://…">
+        <label class="oc-check" title="勾選後會用 iframe 直接顯示喺公開課頁面"><input type="checkbox" id="oc-link-embed"> 直接展示網頁</label>
         <button type="button" id="oc-add-link">加入網址</button>
       </div>
       <h3>上載課件</h3>
@@ -135,7 +168,7 @@ async function openClassEdit(pageId){
         <input id="oc-file" type="file" accept=".pdf,.ppt,.pptx,.pps,.ppsx,.doc,.docx,.ggb,.ggt,.png,.jpg,.jpeg,.webp,.gif,.zip,.txt,.csv,.xlsx,.xls">
         <button type="button" id="oc-add-file">上載</button>
       </div>
-      <p class="field-hint" id="oc-hint">支援 PDF、PowerPoint、Word、GeoGebra、圖片、壓縮檔、文字檔；單檔上限 40 MB。</p>
+      <p class="field-hint" id="oc-hint">支援 PDF、PowerPoint、Word、GeoGebra、圖片、壓縮檔、文字檔；單檔上限 40 MB。勾選「直接展示網頁」會將網址嵌入頁面（例如 GeoGebra、Desmos、YouTube、Google 簡報）；如網站唔允許嵌入，仍可按連結在新視窗開啟。</p>
     </div>
     <div class="oc-editor-actions"><button type="button" id="oc-save" class="primary">${isNew?'建立頁面':'儲存頁面'}</button>
       <button type="button" class="secondary" id="oc-close">關閉</button></div>
@@ -164,9 +197,11 @@ async function openClassEdit(pageId){
     if(!p){return toast('請先建立頁面，再加入網址。');}
     b.disabled=true;
     try{
-      const r=await api('/api/openclass',{action:'add_link',pageId:p.id,label,url});
+      const embed=!!($('#oc-link-embed')&&$('#oc-link-embed').checked);
+      const r=await api('/api/openclass',{action:'add_link',pageId:p.id,label,url,embed});
       p.items=r.items||p.items;toast(r.note||'已加入網址。');
       $('#oc-link-label').value='';$('#oc-link-url').value='';
+      if($('#oc-link-embed'))$('#oc-link-embed').checked=false;
       // 重新繪製清單（保留表單內容）
       const list=$('#oc-list');if(list)list.innerHTML=(await api('/api/openclass')).pages.map(x=>ocPageHtml(x,true)).join('');
       bindOpenClassList();
