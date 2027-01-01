@@ -3811,3 +3811,5 @@ html[data-role] #main .fade-in:not(.mp-home-show) .practice-setup>.panel-heading
   html[data-role] .mp-bank-category .mp-bank-symbol{flex:0 0 30px!important;width:30px!important;height:30px!important;font-size:16px!important}
   html[data-role] .mp-bank-category-copy strong{font-size:12px!important}
 }
+
+/* perf: brotli cache variant 20270101 */

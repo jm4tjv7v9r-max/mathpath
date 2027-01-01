@@ -3430,3 +3430,5 @@ body.math-kb-open .modal{max-height:calc(100dvh - var(--math-kb,240px) - 32px)}
 /* 刪除範本是破壞性操作：用紅色。要 !important 才蓋得過全域的 .text-button 顏色。 */
 .gen-tpl-actions .danger-text{color:#b8453b!important}
 .gen-tpl-actions .danger-text:hover{color:#8f332b!important}
+
+/* perf: brotli cache variant 20270101 */
