@@ -11,3 +11,5 @@ openpyxl>=3.1,<4
 Pillow>=10,<12
 # Web Push 系統通知（PWA）：發送需要 VAPID 簽章與內容加密。
 pywebpush>=2.0,<3
+# 靜態 JS／CSS 用 brotli 壓縮傳輸（比 gzip 細約 15–20%）；未安裝時伺服器自動退回 gzip。
+brotli>=1.1,<2

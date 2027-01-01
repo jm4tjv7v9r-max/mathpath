@@ -75,7 +75,7 @@ const POSTER_ICON_MAP={
 };
 function posterIconImage(file,className=''){
   const safe=/^[a-z0-9-]+$/.test(String(file||''))?file:'nav-bank';
-  return `<img class="icon poster-source-icon ${className}" src="/poster-icons/${safe}.png" alt="" aria-hidden="true">`;
+  return `<img class="icon poster-source-icon ${className}" src="/poster-icons/${safe}.png" alt="" aria-hidden="true" loading="lazy" decoding="async">`;
 }
 const icon = name => {
   if(document.documentElement?.dataset?.role==='student'&&POSTER_ICON_MAP[name])return posterIconImage(POSTER_ICON_MAP[name],`poster-icon-${name}`);

@@ -40,6 +40,11 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHand
 from urllib.error import URLError, HTTPError
 import gzip
 import zlib
+try:
+    # 選用：有裝 brotli 就對靜態 JS／CSS 用 br 傳輸（比 gzip 細約 15–20%）；沒裝就照用 gzip。
+    import brotli
+except ImportError:
+    brotli = None
 
 from docx import Document
 from omml import omml_latex_of_paragraph
@@ -13296,6 +13301,7 @@ class Handler(BaseHTTPRequestHandler):
     # gzip 後的位元組按 ETag 快取：app.js 近 400 KB，每次請求都重壓會白白吃 CPU。
     # 檔案一變 ETag 就變，舊條目自然不再命中，容量上限避免無限長大。
     _gzip_cache = {}
+    _br_cache = {}
     _asset_lock = threading.Lock()
     # 靜態資源版本＝內容哈希前 8 位。index.html 回應時自動把 ?v= 換成這個值：
     # 檔案一改哈希就變，瀏覽器自然重新下載；沒改就吃長快取，第二次打開零請求。
@@ -13423,7 +13429,17 @@ class Handler(BaseHTTPRequestHandler):
         # 壓縮結果按 ETag 快取，重複請求不必再壓一次。
         if mime.startswith('text/') or mime in ('application/javascript', 'application/json'):
             accept = self.headers.get('Accept-Encoding') or ''
-            if 'gzip' in accept:
+            if brotli is not None and 'br' in accept:
+                with Handler._asset_lock:
+                    body = Handler._br_cache.get(etag)
+                if body is None:
+                    body = brotli.compress(data, quality=9)
+                    with Handler._asset_lock:
+                        if len(Handler._br_cache) > 64:
+                            Handler._br_cache.clear()
+                        Handler._br_cache[etag] = body
+                self.send_header('Content-Encoding', 'br')
+            elif 'gzip' in accept:
                 with Handler._asset_lock:
                     body = Handler._gzip_cache.get(etag)
                 if body is None:

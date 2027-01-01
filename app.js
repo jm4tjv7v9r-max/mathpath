@@ -179,7 +179,7 @@ function syncTopicTreeFromState(){
   const defaults=S.defaultTopics||[];
   customTopics.length=0;customTopics.push(...topics.filter(t=>!defaults.includes(t)));
 }
-async function refresh(){S=await api('/api/state');syncTopicTreeFromState();loadBookmarks();shell();}
+async function refresh(prefetched){S=prefetched||await api('/api/state');syncTopicTreeFromState();loadBookmarks();shell();}
 function empty(title,desc,button=''){return `<div class="empty">${icon('bank')}<h3>${title}</h3><p>${desc}</p>${button}</div>`;}
 // ── 自主練習：先選章節與題型 ──
 function practicePool(skipQtype){
@@ -3791,24 +3791,29 @@ async function dashboardPage(){
   const guest=!S.user,teacher=S.user?.role==='teacher';
   const target=viewTarget();
   $('#main').innerHTML=`<div class="mp-dashboard-loading">${empty(guest?'正在準備學習空間預覽':'正在準備你的學習空間',guest?'訪客可先預覽介面，登入後開始記錄學習。':'讀取作業與學習摘要。')}</div>`;
+  const now=new Date();
   let data={assignments:[],classes:[]};
+  // 首頁三個 API（作業／排行榜／模擬測驗）互不依賴：一次並行發出，唔好逐個 await。
+  // init() 亦可以預先並行抓定放喺 window._dashPrefetch（只用一次，之後清走）。
+  const pre=window._dashPrefetch||null;window._dashPrefetch=null;
+  let leaderboard=null,mockInfo=null;
   if(!guest){
-    try{data=await api('/api/homework');HW=data;}catch(e){if(viewMatches(target))$('#main').innerHTML=`<div class="inline-error">${esc(e.message)}</div>`;return;}
+    const month=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+    const hwP=(pre&&pre.hw)?Promise.resolve(pre.hw):api('/api/homework');
+    const lbP=teacher?Promise.resolve(null):(pre?Promise.resolve(pre.lb):api(`/api/leaderboard/${month}`).catch(()=>null));
+    const mkP=teacher?Promise.resolve(null):(pre?Promise.resolve(pre.mock):api('/api/mock').catch(()=>null));
+    try{data=await hwP;HW=data;}catch(e){if(viewMatches(target))$('#main').innerHTML=`<div class="inline-error">${esc(e.message)}</div>`;return;}
+    [leaderboard,mockInfo]=await Promise.all([lbP,mkP]);
+    if(!viewMatches(target))return;
   }
   if(!viewMatches(target))return;
   const assignments=data.assignments||[],classes=data.classes||[];
   const stats=S.stats||{},coins=S.coins||{};
   const pending=teacher?Number(S.pendingReviews||0):assignments.filter(a=>a.myStatus!=='submitted').length;
   const completed=Number(stats.completed||0),accuracy=Number(stats.accuracy||0),minutes=Number(stats.minutes||0),streak=Number(stats.streak||0);
-  const now=new Date(),today=new Intl.DateTimeFormat('zh-Hant',{month:'long',day:'numeric',weekday:'long'}).format(now);
+  const today=new Intl.DateTimeFormat('zh-Hant',{month:'long',day:'numeric',weekday:'long'}).format(now);
   const firstName=String(S.user?.name||'同學').split(/[\s　]+/)[0];
   const greeting=teacher?'老師，您好！':`你好，${firstName||'同學'}！`;
-  let leaderboard=null;
-  if(!teacher&&!guest){
-    const month=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
-    try{leaderboard=await api(`/api/leaderboard/${month}`);}catch{}
-    if(!viewMatches(target))return;
-  }
   const notice=$('#notification-btn');
   if(notice){const count=teacher?Number(S.pendingReviews||0):assignments.filter(a=>a.myStatus!=='submitted').length;notice.dataset.page=teacher?'mistakes':'homework';notice.innerHTML=icon('bell')+(count?`<span class="mp-notice-count">${count}</span>`:'');notice.setAttribute('aria-label',count?`有 ${count} 項待跟進`:'查看作業與通知');}
   const heroImage=teacher?chooseTeacherDashboardBackground():chooseStudentDashboardBackground();
@@ -3858,8 +3863,6 @@ async function dashboardPage(){
   const todayDelta=yesterdayMinutes>0?Math.round((todayMinutes-yesterdayMinutes)*100/yesterdayMinutes):null;
   const weekDelta=prevWeekMinutes>0?Math.round((weekMinutes-prevWeekMinutes)*100/prevWeekMinutes):null;
   const coinsToday=Math.round(todayRows.filter(a=>a.status==='graded').reduce((n,a)=>n+Number(a.score||0),0));
-  let mockInfo=null;
-  if(!teacher&&!guest){try{mockInfo=await api('/api/mock');}catch{}}
   if(!viewMatches(target))return;
   const availableMock=Number(mockInfo?.options?.available||0);
   const challengeCount=availableMock>=10?10:availableMock;
@@ -4623,7 +4626,23 @@ async function init(){
   // 先顯示載入中，等 /api/session 確定身分後才畫首頁：避免已登入使用者先閃一下訪客首頁，
   // 還多下載一張大型背景插畫（先訪客圖、再個人圖，等於每次進首頁抓兩張大圖）。
   $('#main').innerHTML=`<div class="mp-dashboard-loading">${empty('正在準備你的學習空間','讀取作業與學習摘要。')}</div>`;
-  try{const session=await api('/api/session');serverOnline=true;serverIssue='';if(session.user){await refresh();}}catch(e){serverIssue=e.message;toast(/初始化/.test(e.message)?e.message:'無法連接網站服務；目前為訪客界面預覽。請確認網站服務狀態。');}
+  try{
+    const session=await api('/api/session');serverOnline=true;serverIssue='';
+    if(session.user){
+      // 身分確定後：/api/state 同首頁要的三個 API 一次並行發出（原本逐個等，共 5 次來回；
+      // 現在只需 2 次：session → 並行一批）。結果交給 dashboardPage 用一次。
+      const teacher=session.user.role==='teacher';
+      const now=new Date(),month=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+      const [st,hw,lb,mk]=await Promise.all([
+        api('/api/state'),
+        api('/api/homework').catch(()=>null),
+        teacher?Promise.resolve(null):api(`/api/leaderboard/${month}`).catch(()=>null),
+        teacher?Promise.resolve(null):api('/api/mock').catch(()=>null),
+      ]);
+      window._dashPrefetch={hw:hw,lb:lb,mock:mk};
+      await refresh(st);
+    }
+  }catch(e){serverIssue=e.message;toast(/初始化/.test(e.message)?e.message:'無法連接網站服務；目前為訪客界面預覽。請確認網站服務狀態。');}
   dashboardPage();
 }
 init();

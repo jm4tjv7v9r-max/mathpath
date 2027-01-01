@@ -3328,6 +3328,32 @@ class APITests(unittest.TestCase):
         _, _, headers = self.request('GET', '/api/openclass/file/%d' % pdf_item['id'], expect=200)
         self.assertTrue(headers['Content-Disposition'].startswith('attachment'))
 
+    def test_static_assets_versioned_immutable_and_compressed(self):
+        """靜態資源：帶正確內容哈希 → 一年 immutable；接受 br 回 br（否則 gzip）；錯版本 no-cache。"""
+        import hashlib, gzip
+        body = ('/* perf test */\n' + 'const x = 1;\n' * 200).encode()
+        (self.root / 'app.js').write_bytes(body)
+        ver = hashlib.sha256(body).hexdigest()[:8]
+        status, data, headers = self.request('GET', f'/app.js?v={ver}',
+                                             extra={'Accept-Encoding': 'br, gzip'}, expect=200)
+        self.assertEqual(headers.get('Cache-Control'), 'public, max-age=31536000, immutable')
+        enc = headers.get('Content-Encoding')
+        if server.brotli is not None:
+            self.assertEqual(enc, 'br')
+            self.assertEqual(server.brotli.decompress(data), body)
+        else:
+            self.assertEqual(enc, 'gzip')
+            self.assertEqual(gzip.decompress(data), body)
+        # 只接受 gzip 時照用 gzip
+        status, data, headers = self.request('GET', f'/app.js?v={ver}',
+                                             extra={'Accept-Encoding': 'gzip'}, expect=200)
+        self.assertEqual(headers.get('Content-Encoding'), 'gzip')
+        self.assertEqual(gzip.decompress(data), body)
+        # 版本不符 → no-cache（部署後一定拿到新版）
+        status, data, headers = self.request('GET', '/app.js?v=deadbeef',
+                                             extra={'Accept-Encoding': 'gzip'}, expect=200)
+        self.assertEqual(headers.get('Cache-Control'), 'no-cache, must-revalidate')
+
 class AIFailureTests(unittest.TestCase):
     """AI 連線／回應異常時的診斷訊息與救援行為。"""
 
